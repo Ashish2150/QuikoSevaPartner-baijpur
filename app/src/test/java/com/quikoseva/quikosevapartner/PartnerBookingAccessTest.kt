@@ -1,13 +1,13 @@
 package com.quikoseva.quikosevapartner
 
-import com.quikoseva.quikosevapartner.data.DemoPartnerFixtures
-import com.quikoseva.quikosevapartner.data.FixturePartnerBookingRepository
-import com.quikoseva.quikosevapartner.domain.DemoBookingStatus
-import com.quikoseva.quikosevapartner.domain.DemoBookingStatusRules
-import com.quikoseva.quikosevapartner.domain.DemoPrincipal
-import com.quikoseva.quikosevapartner.domain.DemoRole
-import com.quikoseva.quikosevapartner.domain.DemoStatusUpdateResult
-import com.quikoseva.quikosevapartner.domain.PartnerBookingAccessPolicy
+import com.quikoseva.quikosevapartner.data.InMemoryPartnerBookingRepository
+import com.quikoseva.quikosevapartner.domain.BookingStatus
+import com.quikoseva.quikosevapartner.domain.BookingStatusRules
+import com.quikoseva.quikosevapartner.domain.PartnerBooking
+import com.quikoseva.quikosevapartner.domain.PartnerPrincipal
+import com.quikoseva.quikosevapartner.domain.PartnerRole
+import com.quikoseva.quikosevapartner.domain.StatusUpdateResult
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,77 +15,86 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PartnerBookingAccessTest {
-    private val repository = FixturePartnerBookingRepository()
+    private val partner = PartnerPrincipal("partner-1", PartnerRole.PARTNER)
+
+    private fun booking(id: String, partnerId: String = partner.id, status: BookingStatus = BookingStatus.REQUESTED) =
+        PartnerBooking(
+            id = id,
+            assignedPartnerId = partnerId,
+            customerName = "Customer $id",
+            customerEmail = "$id@example.com",
+            serviceName = "Service",
+            status = status,
+            visitDate = LocalDate.of(2030, 1, 1),
+            timeWindow = "10:00 AM",
+            address = "12 Main Road",
+            visitNote = "",
+        )
+
+    private val repository = InMemoryPartnerBookingRepository(
+        listOf(
+            booking("b1"),
+            booking("b2", status = BookingStatus.CONFIRMED),
+            booking("other", partnerId = "partner-2"),
+        ),
+    )
 
     @Test
-    fun `only partner role sees bookings assigned to its own account`() {
-        val visible = repository.assignedBookings(DemoPartnerFixtures.principal)
-
-        assertEquals(DemoBookingStatus.entries.size, visible.size)
-        assertTrue(visible.all { it.assignedPartnerId == DemoPartnerFixtures.PARTNER_ID })
-        assertFalse(visible.any { it.id == "demo-visit-other-partner" })
-        assertEquals(DemoBookingStatus.entries.toSet(), visible.map { it.status }.toSet())
+    fun `repository starts empty by default`() {
+        assertTrue(InMemoryPartnerBookingRepository().assignedBookings(partner).isEmpty())
     }
 
     @Test
-    fun `signed out and non-partner principals see no bookings`() {
+    fun `partner only sees bookings assigned to its own account`() {
+        val visible = repository.assignedBookings(partner)
+
+        assertEquals(listOf("b1", "b2"), visible.map { it.id })
+        assertFalse(visible.any { it.id == "other" })
+    }
+
+    @Test
+    fun `customer role and signed out users see nothing`() {
+        assertTrue(repository.assignedBookings(PartnerPrincipal(partner.id, PartnerRole.CUSTOMER)).isEmpty())
         assertTrue(repository.assignedBookings(null).isEmpty())
-        assertTrue(
-            repository.assignedBookings(
-                DemoPrincipal(DemoPartnerFixtures.PARTNER_ID, DemoRole.CUSTOMER),
-            ).isEmpty(),
-        )
+        assertNull(repository.assignedBooking(null, "b1"))
     }
 
     @Test
-    fun `booking detail lookup enforces assignment`() {
-        val principal = DemoPartnerFixtures.principal
-        val assigned = repository.assignedBookings(principal).first()
-
-        assertTrue(PartnerBookingAccessPolicy.canView(principal, assigned))
-        assertEquals(assigned, repository.assignedBooking(principal, assigned.id))
-        assertNull(repository.assignedBooking(principal, "demo-visit-other-partner"))
-        assertNull(repository.assignedBooking(null, assigned.id))
+    fun `bookings assigned to another partner cannot be opened`() {
+        assertNull(repository.assignedBooking(partner, "other"))
+        assertEquals("b1", repository.assignedBooking(partner, "b1")?.id)
     }
 
     @Test
-    fun `only transitions from the customer app status graph are allowed`() {
-        assertTrue(DemoBookingStatusRules.canTransition(DemoBookingStatus.REQUESTED, DemoBookingStatus.AWAITING_CONFIRMATION))
-        assertTrue(DemoBookingStatusRules.canTransition(DemoBookingStatus.AWAITING_CONFIRMATION, DemoBookingStatus.REJECTED))
-        assertTrue(DemoBookingStatusRules.canTransition(DemoBookingStatus.CONFIRMED, DemoBookingStatus.ON_THE_WAY))
-        assertTrue(DemoBookingStatusRules.canTransition(DemoBookingStatus.ARRIVED, DemoBookingStatus.IN_PROGRESS))
-        assertTrue(DemoBookingStatusRules.canTransition(DemoBookingStatus.IN_PROGRESS, DemoBookingStatus.COMPLETED))
-        assertFalse(DemoBookingStatusRules.canTransition(DemoBookingStatus.REQUESTED, DemoBookingStatus.COMPLETED))
-        assertFalse(DemoBookingStatusRules.canTransition(DemoBookingStatus.ARRIVED, DemoBookingStatus.CANCELLED))
-        assertFalse(DemoBookingStatusRules.canTransition(DemoBookingStatus.COMPLETED, DemoBookingStatus.CANCELLED))
-        assertTrue(DemoBookingStatusRules.allowedNextStatuses(DemoBookingStatus.CANCELLED).isEmpty())
-        assertTrue(DemoBookingStatusRules.allowedNextStatuses(DemoBookingStatus.REJECTED).isEmpty())
+    fun `status graph matches the customer app`() {
+        assertTrue(BookingStatusRules.canTransition(BookingStatus.REQUESTED, BookingStatus.AWAITING_CONFIRMATION))
+        assertTrue(BookingStatusRules.canTransition(BookingStatus.AWAITING_CONFIRMATION, BookingStatus.REJECTED))
+        assertTrue(BookingStatusRules.canTransition(BookingStatus.CONFIRMED, BookingStatus.ON_THE_WAY))
+        assertTrue(BookingStatusRules.canTransition(BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS))
+        assertTrue(BookingStatusRules.canTransition(BookingStatus.IN_PROGRESS, BookingStatus.COMPLETED))
+        assertFalse(BookingStatusRules.canTransition(BookingStatus.REQUESTED, BookingStatus.COMPLETED))
+        assertFalse(BookingStatusRules.canTransition(BookingStatus.ARRIVED, BookingStatus.CANCELLED))
+        assertFalse(BookingStatusRules.canTransition(BookingStatus.COMPLETED, BookingStatus.CANCELLED))
+        assertTrue(BookingStatusRules.allowedNextStatuses(BookingStatus.CANCELLED).isEmpty())
+        assertTrue(BookingStatusRules.allowedNextStatuses(BookingStatus.REJECTED).isEmpty())
     }
 
     @Test
-    fun `demo status changes update only assigned fixtures and reject invalid transitions`() {
-        val principal = DemoPartnerFixtures.principal
-        val bookingId = "demo-visit-1004"
-
+    fun `status changes update only assigned bookings and reject invalid transitions`() {
         assertEquals(
-            DemoStatusUpdateResult.UPDATED,
-            repository.changeStatus(principal, bookingId, DemoBookingStatus.AWAITING_CONFIRMATION),
+            StatusUpdateResult.UPDATED,
+            repository.changeStatus(partner, "b1", BookingStatus.AWAITING_CONFIRMATION),
         )
+        assertEquals(BookingStatus.AWAITING_CONFIRMATION, repository.assignedBooking(partner, "b1")?.status)
         assertEquals(
-            DemoBookingStatus.AWAITING_CONFIRMATION,
-            repository.assignedBooking(principal, bookingId)?.status,
+            StatusUpdateResult.INVALID_TRANSITION,
+            repository.changeStatus(partner, "b1", BookingStatus.COMPLETED),
         )
+        assertEquals(StatusUpdateResult.NOT_AVAILABLE, repository.changeStatus(null, "b1", BookingStatus.CANCELLED))
+        assertEquals(StatusUpdateResult.NOT_AVAILABLE, repository.changeStatus(partner, "other", BookingStatus.CANCELLED))
         assertEquals(
-            DemoStatusUpdateResult.INVALID_TRANSITION,
-            repository.changeStatus(principal, bookingId, DemoBookingStatus.COMPLETED),
-        )
-        assertEquals(
-            DemoStatusUpdateResult.NOT_AVAILABLE,
-            repository.changeStatus(null, bookingId, DemoBookingStatus.CANCELLED),
-        )
-        assertEquals(
-            DemoStatusUpdateResult.NOT_AVAILABLE,
-            repository.changeStatus(principal, "demo-visit-other-partner", DemoBookingStatus.CANCELLED),
+            StatusUpdateResult.NOT_AVAILABLE,
+            repository.changeStatus(PartnerPrincipal(partner.id, PartnerRole.CUSTOMER), "b1", BookingStatus.CANCELLED),
         )
     }
 }
