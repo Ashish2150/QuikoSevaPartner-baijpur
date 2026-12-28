@@ -13,6 +13,16 @@ class CategoryPermissionsTest {
     }
 
     @Test
+    fun `server permissions cover published and disabled categories`() {
+        for (status in listOf("active", "disabled", "pending")) {
+            val category = PartnerCategoryDto(id = "owned", status = status, canManage = true).toDomain()
+            assertTrue(category.canManage)
+            assertTrue(category.status == status)
+            assertFalse(PartnerCategoryDto(id = "shared", status = status, canManage = false).toDomain().canManage)
+        }
+    }
+
+    @Test
     fun `shared and unknown categories are read only`() {
         for (status in listOf("active", "disabled", "", "unknown")) {
             assertFalse(PartnerCategoryDto(id = "category-id", status = status).toDomain().canManage)

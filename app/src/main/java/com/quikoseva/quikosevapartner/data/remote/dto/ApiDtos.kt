@@ -75,6 +75,7 @@ import kotlinx.serialization.json.JsonElement
     val imageUri: String = "",
     val description: String = "",
     val status: String = "",
+    val canManage: Boolean? = null,
 )
 @Serializable data class CategoryRequest(
     val name: String,

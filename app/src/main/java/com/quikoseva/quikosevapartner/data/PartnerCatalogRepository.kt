@@ -20,6 +20,9 @@ interface PartnerCatalogRepository {
     /** A category that still has services cannot be deleted; remove or move those services first. */
     suspend fun deleteCategory(id: String): CategoryDeleteResult
 
+    suspend fun setCategoryActive(id: String, active: Boolean)
+    suspend fun pauseCategoryServices(id: String)
+
     suspend fun saveService(service: PartnerService)
     suspend fun deleteService(id: String): Boolean
     suspend fun setServiceActive(id: String, active: Boolean)

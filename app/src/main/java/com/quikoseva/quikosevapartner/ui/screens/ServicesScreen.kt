@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HomeRepairService
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +42,11 @@ import com.quikoseva.quikosevapartner.PartnerUiState
 import com.quikoseva.quikosevapartner.domain.CategoryDeleteResult
 import com.quikoseva.quikosevapartner.domain.PartnerService
 import com.quikoseva.quikosevapartner.domain.ServiceCategory
+import com.quikoseva.quikosevapartner.ui.components.AppTextButton
 import com.quikoseva.quikosevapartner.ui.components.AppButton
 import com.quikoseva.quikosevapartner.ui.components.AppCard
 import com.quikoseva.quikosevapartner.ui.components.AppConfirmationDialog
 import com.quikoseva.quikosevapartner.ui.components.AppEmptyState
-import com.quikoseva.quikosevapartner.ui.components.AppIconButton
 import com.quikoseva.quikosevapartner.ui.components.AppImage
 import com.quikoseva.quikosevapartner.ui.components.AppScreen
 import com.quikoseva.quikosevapartner.ui.components.AppStatusBadge
@@ -70,9 +68,13 @@ fun ServicesScreen(
     onOpenService: (String) -> Unit,
     onAddCategory: () -> Unit,
     onEditCategory: (String) -> Unit,
+    onSetCategoryActive: suspend (String, Boolean) -> Boolean,
+    onPauseServices: suspend (String) -> Boolean,
     onDeleteCategory: suspend (String) -> CategoryDeleteResult,
 ) {
     var tab by rememberSaveable { mutableStateOf(ServicesTab.SERVICES) }
+    var visibilityTarget by remember { mutableStateOf<ServiceCategory?>(null) }
+    var busy by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<ServiceCategory?>(null) }
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
@@ -107,10 +109,50 @@ fun ServicesScreen(
                     state = state,
                     onAdd = onAddCategory,
                     onEdit = onEditCategory,
+                    busy = busy,
+                    onVisibility = { visibilityTarget = it },
                     onDelete = { categoryToDelete = it },
                 )
             }
         }
+    }
+
+    visibilityTarget?.let { category ->
+        val shared = !category.canManage
+        val enable = category.status == "disabled"
+        val action = when {
+            shared -> "Pause my services"
+            enable -> "Enable"
+            else -> "Disable"
+        }
+        AppConfirmationDialog(
+            title = "$action?",
+            message = when {
+                shared -> "Pause all your active services in ${category.name}? Other partners are unaffected. You can enable each service again from Services."
+                enable -> "Submit ${category.name} for approval? It will become visible after admin approval."
+                else -> "Hide ${category.name} and its services from customers? Existing bookings will stay in place. Enabling it again requires admin approval."
+            },
+            confirmLabel = action,
+            onConfirm = {
+                visibilityTarget = null
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val success = if (shared) onPauseServices(category.id) else onSetCategoryActive(category.id, enable)
+                            if (success) snackbar.show(when {
+                                shared -> "Your services are paused."
+                                enable -> "Category submitted for approval."
+                                else -> "Category disabled."
+                            })
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+            onDismiss = { visibilityTarget = null },
+        )
     }
 
     categoryToDelete?.let { category ->
@@ -122,7 +164,9 @@ fun ServicesScreen(
             onConfirm = {
                 categoryToDelete = null
                 scope.launch {
-                    when (onDeleteCategory(category.id)) {
+                    busy = true
+                    val result = try { onDeleteCategory(category.id) } finally { busy = false }
+                    when (result) {
                         CategoryDeleteResult.DELETED -> snackbar.show("Category deleted.")
                         CategoryDeleteResult.HAS_SERVICES ->
                             snackbar.show("Move or delete this category's services first.")
@@ -229,6 +273,8 @@ private fun CategoryList(
     state: PartnerUiState,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
+    busy: Boolean,
+    onVisibility: (ServiceCategory) -> Unit,
     onDelete: (ServiceCategory) -> Unit,
 ) {
     LazyColumn(
@@ -251,7 +297,9 @@ private fun CategoryList(
             items(state.categories, key = ServiceCategory::id) { category ->
                 CategoryCard(
                     category = category,
-                    serviceCount = state.servicesIn(category.id).size,
+                    services = state.servicesIn(category.id),
+                    busy = busy,
+                    onVisibility = { onVisibility(category) },
                     onEdit = { onEdit(category.id) },
                     onDelete = { onDelete(category) },
                 )
@@ -261,8 +309,17 @@ private fun CategoryList(
 }
 
 @Composable
-private fun CategoryCard(category: ServiceCategory, serviceCount: Int, onEdit: () -> Unit, onDelete: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth(), onClick = if (category.canManage) onEdit else null, contentPadding = PaddingValues(12.dp)) {
+private fun CategoryCard(
+    category: ServiceCategory,
+    services: List<PartnerService>,
+    busy: Boolean,
+    onVisibility: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val serviceCount = services.size
+    val activeCount = services.count { it.active }
+    AppCard(Modifier.fillMaxWidth(), onClick = if (category.canManage && !busy) onEdit else null, contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppImage(category.imageUri, category.name, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -283,13 +340,26 @@ private fun CategoryCard(category: ServiceCategory, serviceCount: Int, onEdit: (
                     )
                 }
             }
-            if (category.canManage) {
-                AppIconButton(Icons.Rounded.Edit, "Edit ${category.name}", onEdit)
-                AppIconButton(Icons.Rounded.Delete, "Delete ${category.name}", onDelete, tint = MaterialTheme.colorScheme.error)
-            } else {
-                Text("Managed by\nQuikoSeva", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val label = when {
+                !category.canManage -> "Shared"
+                category.status == "active" -> "Active"
+                category.status == "disabled" -> "Disabled"
+                else -> "Pending"
             }
+            AppStatusBadge(label, if (label == "Active") BadgeTone.Success else BadgeTone.Neutral)
+        }
+        if (category.canManage) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppTextButton("Edit", onEdit, enabled = !busy)
+                AppTextButton(if (category.status == "disabled") "Enable" else "Disable", onVisibility, enabled = !busy)
+                AppTextButton("Delete", onDelete, enabled = !busy, color = MaterialTheme.colorScheme.error)
+            }
+        } else if (serviceCount > 0) {
+            AppTextButton(
+                if (activeCount == 0) "My services are paused" else "Pause my services ($activeCount)",
+                onVisibility,
+                enabled = !busy && activeCount > 0,
+            )
         }
     }
 }

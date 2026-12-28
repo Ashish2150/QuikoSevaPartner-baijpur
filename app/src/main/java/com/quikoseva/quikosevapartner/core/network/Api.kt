@@ -57,6 +57,8 @@ interface PartnerApi {
     @GET("partner/categories") suspend fun categories(): List<PartnerCategoryDto>
     @POST("partner/categories") suspend fun createCategory(@Body body: CategoryRequest): PartnerCategoryDto
     @PUT("partner/categories/{id}") suspend fun updateCategory(@Path("id") id: String, @Body body: CategoryRequest): PartnerCategoryDto
+    @PUT("partner/categories/{id}/active") suspend fun setCategoryActive(@Path("id") id: String, @Body body: ActiveRequest): PartnerCategoryDto
+    @PUT("partner/categories/{id}/pause-services") suspend fun pauseCategoryServices(@Path("id") id: String)
     @DELETE("partner/categories/{id}") suspend fun deleteCategory(@Path("id") id: String)
     @GET("partner/services") suspend fun services(): List<PartnerServiceDto>
     @POST("partner/services") suspend fun createService(@Body body: ServiceRequest): PartnerServiceDto
