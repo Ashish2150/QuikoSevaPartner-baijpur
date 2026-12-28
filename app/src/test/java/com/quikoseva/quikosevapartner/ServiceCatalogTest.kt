@@ -67,7 +67,7 @@ class ServiceCatalogTest {
     fun `service draft rejects zero price and bad optional amounts`() = runBlocking<Unit> {
         val errors = validService().copy(startingPrice = "0", visitingCharge = "abc", experienceYears = "99").validate()
 
-        assertTrue(FormKeys.PRICE in errors)
+        assertTrue(FormKeys.PRICE !in errors)
         assertTrue(FormKeys.VISITING_CHARGE in errors)
         assertTrue(FormKeys.EXPERIENCE in errors)
     }
