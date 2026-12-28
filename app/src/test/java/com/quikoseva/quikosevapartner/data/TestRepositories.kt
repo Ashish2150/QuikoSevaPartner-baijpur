@@ -88,6 +88,19 @@ internal class InMemoryPartnerCatalogRepository(
         }
     }
 
+    override suspend fun setCategoryActive(id: String, active: Boolean) {
+        mutableCategories.update { list ->
+            list.map {
+                if (it.id != id || !it.canManage) it
+                else it.copy(status = if (active) "pending" else "disabled")
+            }
+        }
+    }
+
+    override suspend fun pauseCategoryServices(id: String) {
+        mutableServices.update { list -> list.map { if (it.categoryId == id) it.copy(active = false) else it } }
+    }
+
     override suspend fun deleteCategory(id: String): CategoryDeleteResult {
         if (category(id) == null) return CategoryDeleteResult.NOT_FOUND
         if (mutableServices.value.any { it.categoryId == id }) return CategoryDeleteResult.HAS_SERVICES
