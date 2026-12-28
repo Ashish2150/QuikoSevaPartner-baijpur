@@ -120,9 +120,10 @@ fun CategoryFormScreen(
         ) {
             Text(
                 when (category?.status) {
-                    "active" -> "Saving changes hides this category and its services until an admin approves them again."
+                    null -> "New categories become active as soon as you save them."
+                    "active" -> "Changes take effect immediately for all partners."
                     "disabled" -> "This category will stay disabled after saving."
-                    else -> "An admin must approve this category before customers can see it."
+                    else -> "Saving this category will activate it for all partners."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
