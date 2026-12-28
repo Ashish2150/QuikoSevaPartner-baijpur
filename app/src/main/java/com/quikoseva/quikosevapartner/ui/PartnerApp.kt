@@ -210,6 +210,8 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                             onAddCategory = { navController.go(entry, Routes.categoryForm()) },
                             onEditCategory = { navController.go(entry, Routes.categoryForm(it)) },
                             onDeleteCategory = viewModel::deleteCategory,
+                            onSetCategoryActive = viewModel::setCategoryActive,
+                            onPauseServices = viewModel::pauseCategoryServices,
                         )
                     }
 
@@ -314,7 +316,7 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                         val serviceId = entry.arguments?.getString("serviceId")
                         ServiceFormScreen(
                             service = serviceId?.let(state::service),
-                            categories = state.categories,
+                            categories = state.categories.filter { it.status != "disabled" || it.id == serviceId?.let(state::service)?.categoryId },
                             initialCategoryId = entry.arguments?.getString("categoryId"),
                             serviceRadiusKm = state.settings.serviceRadiusKm,
                             onSave = { draft -> viewModel.saveService(serviceId, draft) },
