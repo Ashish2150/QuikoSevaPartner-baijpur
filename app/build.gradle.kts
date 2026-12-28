@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val developmentApiOrigin = providers.gradleProperty("QUIKOSEVA_API_ORIGIN")
+    .orElse("https://quikoseva.quiko.cloud").get().trimEnd('/')
+require(Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?").matches(developmentApiOrigin)) {
+    "QUIKOSEVA_API_ORIGIN must be an HTTPS origin without a path"
+}
+
 android {
     namespace = "com.quikoseva.quikosevapartner"
     compileSdk {
@@ -24,7 +30,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$developmentApiOrigin/api/v1/\"")
+        }
         release {
+            buildConfigField("String", "API_BASE_URL", "\"https://quikoseva.quiko.cloud/api/v1/\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -38,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         // Repositories log through android.util.Log; return defaults instead of throwing in JVM tests.
