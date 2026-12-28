@@ -12,24 +12,24 @@ import com.quikoseva.quikosevapartner.data.GoogleSignInService
 import com.quikoseva.quikosevapartner.data.remote.SyncEvents
 import com.quikoseva.quikosevapartner.data.PartnerBookingRepository
 import com.quikoseva.quikosevapartner.data.PartnerCatalogRepository
-import com.quikoseva.quikosevapartner.data.PartnerEnquiryRepository
+
 import com.quikoseva.quikosevapartner.data.PartnerPreferencesRepository
 import com.quikoseva.quikosevapartner.data.PartnerSettingsRepository
 import com.quikoseva.quikosevapartner.domain.BlockResult
 import com.quikoseva.quikosevapartner.domain.BookingStatus
 import com.quikoseva.quikosevapartner.domain.CategoryDeleteResult
 import com.quikoseva.quikosevapartner.domain.CategoryDraft
-import com.quikoseva.quikosevapartner.domain.EnquiryActionResult
+
 import com.quikoseva.quikosevapartner.domain.FormKeys
 import com.quikoseva.quikosevapartner.domain.PartnerBooking
 import com.quikoseva.quikosevapartner.domain.PartnerBookingAccessPolicy
-import com.quikoseva.quikosevapartner.domain.PartnerEnquiry
-import com.quikoseva.quikosevapartner.domain.PartnerEnquiryAccessPolicy
+
+
 import com.quikoseva.quikosevapartner.domain.PartnerService
 import com.quikoseva.quikosevapartner.domain.PartnerSettings
 import com.quikoseva.quikosevapartner.domain.PartnerThemeMode
-import com.quikoseva.quikosevapartner.domain.QuoteDraft
-import com.quikoseva.quikosevapartner.domain.QuoteResult
+
+
 import com.quikoseva.quikosevapartner.domain.ServiceCategory
 import com.quikoseva.quikosevapartner.domain.ServiceDraft
 import com.quikoseva.quikosevapartner.domain.SessionState
@@ -66,7 +66,7 @@ data class PartnerUiState(
     /** True until the first data snapshot has been delivered. */
     val loading: Boolean = true,
     val bookings: List<PartnerBooking> = emptyList(),
-    val enquiries: List<PartnerEnquiry> = emptyList(),
+
     val categories: List<ServiceCategory> = emptyList(),
     val services: List<PartnerService> = emptyList(),
     val schedule: WorkingSchedule = WorkingSchedule(),
@@ -77,7 +77,7 @@ data class PartnerUiState(
     fun service(id: String): PartnerService? = services.firstOrNull { it.id == id }
     fun servicesIn(categoryId: String): List<PartnerService> = services.filter { it.categoryId == categoryId }
     fun booking(id: String): PartnerBooking? = bookings.firstOrNull { it.id == id }
-    fun enquiry(id: String): PartnerEnquiry? = enquiries.firstOrNull { it.id == id }
+
 }
 
 private data class SignInProgress(val inProgress: Boolean = false, val error: String? = null)
@@ -93,7 +93,7 @@ private data class CatalogAndAvailability(
 @HiltViewModel
 class PartnerViewModel @Inject constructor(
     private val bookings: PartnerBookingRepository,
-    private val enquiries: PartnerEnquiryRepository,
+
     private val catalog: PartnerCatalogRepository,
     private val availability: PartnerSettingsRepository,
     private val preferences: PartnerPreferencesRepository,
@@ -132,7 +132,6 @@ class PartnerViewModel @Inject constructor(
         CatalogAndAvailability(categories, services, schedule, unavailable, settings)
     }
 
-    private val work = combine(bookings.allBookings, enquiries.allEnquiries) { b, e -> b to e }
 
     private val loadingFlag = combine(session, dataLoading) { session, loading ->
         session is SessionState.Loading || (session is SessionState.SignedIn && loading)
@@ -142,7 +141,7 @@ class PartnerViewModel @Inject constructor(
         session,
         signInProgress,
         preferences.themeMode,
-        work,
+        bookings.allBookings,
         partnerData,
         loadingFlag,
     ) { values ->
@@ -150,7 +149,7 @@ class PartnerViewModel @Inject constructor(
         val session = values[0] as SessionState
         val progress = values[1] as SignInProgress
         val themeMode = values[2] as PartnerThemeMode
-        val (allBookings, allEnquiries) = values[3] as Pair<List<PartnerBooking>, List<PartnerEnquiry>>
+        val allBookings = values[3] as List<PartnerBooking>
         val data = values[4] as CatalogAndAvailability
         val loading = values[5] as Boolean
         val principal = principalOf(session)
@@ -161,7 +160,7 @@ class PartnerViewModel @Inject constructor(
             themeMode = themeMode,
             loading = loading,
             bookings = PartnerBookingAccessPolicy.visibleBookings(principal, allBookings),
-            enquiries = PartnerEnquiryAccessPolicy.visibleEnquiries(principal, allEnquiries),
+
             categories = data.categories,
             services = data.services,
             schedule = data.schedule,
@@ -186,8 +185,8 @@ class PartnerViewModel @Inject constructor(
                     // A remembered account without tokens (cleared Keystore, revoked session) is not a session.
                     tokens.load() == null -> preferences.setAccount(null)
                     else -> {
+                        launch { registrar.register() }
                         refreshAll()
-                        registrar.register()
                     }
                 }
             }
@@ -339,22 +338,6 @@ class PartnerViewModel @Inject constructor(
         note: String = "",
         otp: String? = null,
     ): StatusUpdateResult = guarded(StatusUpdateResult.FAILED) { bookings.changeStatus(principal, bookingId, status, note, otp) }
-
-    // --- Enquiries -----------------------------------------------------------------------------
-
-    fun sendQuote(enquiryId: String, draft: QuoteDraft): QuoteResult {
-        val errors = draft.validate()
-        if (errors.isNotEmpty()) return QuoteResult.Invalid(errors)
-        return when (enquiries.sendQuote(principal, enquiryId, draft.toQuote())) {
-            EnquiryActionResult.DONE -> QuoteResult.Sent
-            EnquiryActionResult.NOT_AVAILABLE -> QuoteResult.Unavailable
-            EnquiryActionResult.INVALID_STATE -> QuoteResult.NotOpen
-        }
-    }
-
-    fun withdrawQuote(enquiryId: String): EnquiryActionResult = enquiries.withdrawQuote(principal, enquiryId)
-
-    fun declineEnquiry(enquiryId: String): EnquiryActionResult = enquiries.decline(principal, enquiryId)
 
     // --- Categories ----------------------------------------------------------------------------
 
