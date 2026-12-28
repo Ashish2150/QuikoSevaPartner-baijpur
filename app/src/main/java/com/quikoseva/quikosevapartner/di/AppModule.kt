@@ -14,9 +14,7 @@ import com.quikoseva.quikosevapartner.core.security.SessionTokens
 import com.quikoseva.quikosevapartner.data.GoogleSignInService
 import com.quikoseva.quikosevapartner.data.PartnerBookingRepository
 import com.quikoseva.quikosevapartner.data.PartnerCatalogRepository
-import com.quikoseva.quikosevapartner.data.PartnerEnquiryRepository
 import com.quikoseva.quikosevapartner.data.PartnerSettingsRepository
-import com.quikoseva.quikosevapartner.data.InMemoryPartnerEnquiryRepository
 import com.quikoseva.quikosevapartner.data.remote.ApiImageUploader
 import com.quikoseva.quikosevapartner.data.remote.ImageUploader
 import com.quikoseva.quikosevapartner.data.remote.RemoteGoogleSignInService
@@ -56,9 +54,6 @@ object NetworkModule {
     @Provides @Singleton @ApplicationScope
     fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Quotation enquiries have no backend counterpart yet (the customer app's quotations are local), so none are shown. */
-    @Provides @Singleton
-    fun enquiries(): PartnerEnquiryRepository = InMemoryPartnerEnquiryRepository()
 }
 
 @Module
