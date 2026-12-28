@@ -150,9 +150,9 @@ fun ServicesScreen(
         AppConfirmationDialog(
             title = "$action?",
             message = when {
-                personal -> "Pause all your active services in ${category.name}? Other partners are unaffected. You can enable each service again from Services."
-                enable -> "Enable ${category.name} for all partners immediately?"
-                else -> "Hide ${category.name} and all partners’ services in it from customers? Existing bookings will stay in place."
+                personal -> "Pause all your active services in ${category.name}? You can enable each service again from Services."
+                enable -> "Enable ${category.name} immediately?"
+                else -> "Hide ${category.name} and all its services from customers? Existing bookings will stay in place."
             },
             confirmLabel = action,
             onConfirm = {
@@ -180,7 +180,7 @@ fun ServicesScreen(
     categoryToDelete?.let { category ->
         AppConfirmationDialog(
             title = "Delete category?",
-            message = "\"${category.name}\" will be removed for all partners. Deletion is blocked if any partner has services in this category.",
+            message = "\"${category.name}\" will be removed permanently. Delete all linked services first, including paused services.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {
@@ -363,13 +363,11 @@ private fun CategoryCard(
             val label = when {
                 category.status == "active" -> "Active"
                 category.status == "disabled" -> "Disabled"
-                else -> "Pending"
+                else -> "Inactive"
             }
             AppStatusBadge(label, if (label == "Active") BadgeTone.Success else BadgeTone.Neutral)
         }
-        if (onOpen != null) {
-            Text("View details", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        } else if (category.description.isNotBlank()) {
+        if (onOpen == null && category.description.isNotBlank()) {
             Text(category.description, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -399,7 +397,7 @@ private fun CategoryDetails(
                 AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Text("Manage category", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Changes take effect immediately for all partners.",
+                        "Changes take effect immediately.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
