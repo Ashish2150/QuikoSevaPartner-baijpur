@@ -94,12 +94,13 @@ fun BookingsScreen(
     onStatusChange: suspend (bookingId: String, status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
 ) {
     var tab by rememberSaveable { mutableStateOf(BookingTab.REQUESTS) }
-    var kind by rememberSaveable { mutableStateOf<BookingKind?>(null) }
+    val kind = BookingKind.FREE_VISIT
+    val visits = bookings.filter { it.kind == kind }
     var pending by rememberSaveable { mutableStateOf<PendingBookingAction?>(null) }
 
     AppScreen(
         topBar = {
-            val open = bookings.count { !it.status.isClosed }
+            val open = visits.count { !it.status.isClosed }
             AppTopBar(
                 title = "Bookings",
                 subtitle = if (open == 1) "1 open booking" else "$open open bookings",
@@ -118,7 +119,7 @@ fun BookingsScreen(
                 edgePadding = Spacing.screenH,
             ) {
                 BookingTab.entries.forEach { entry ->
-                    val count = BookingListFilter.count(bookings, entry)
+                    val count = BookingListFilter.count(visits, entry)
                     Tab(
                         selected = tab == entry,
                         onClick = { tab = entry },
@@ -133,10 +134,7 @@ fun BookingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                AppFilterChip("All types", kind == null, { kind = null })
-                BookingKind.entries.forEach { entry ->
-                    AppFilterChip(entry.label, kind == entry, { kind = if (kind == entry) null else entry })
-                }
+                AppFilterChip(kind.label, true, {})
             }
 
             val visible = BookingListFilter.apply(bookings, tab, kind)
@@ -146,8 +144,6 @@ fun BookingsScreen(
                         title = emptyTitle(tab, kind),
                         message = emptyMessage(tab),
                         icon = Icons.AutoMirrored.Rounded.EventNote,
-                        actionLabel = if (kind != null) "Show all types" else null,
-                        onAction = if (kind != null) ({ kind = null }) else null,
                     )
                 }
             } else {
