@@ -60,7 +60,7 @@ class RemotePartnerSettingsRepository @Inject constructor(
     }
 
     override suspend fun setServiceArea(label: String, radiusKm: Int) {
-        mutableSettings.value = request { api.setServiceArea(AreaRequest(label.trim(), ServiceRadius.coerce(radiusKm))) }.toDomain()
+        mutableSettings.value = request { api.setServiceArea(AreaRequest(label.trim(), ServiceRadius.coerce(radiusKm), label.substringBefore(",").toDouble(), label.substringAfter(",").toDouble())) }.toDomain()
     }
 
     override suspend fun blockEmail(email: String): BlockResult {
