@@ -141,7 +141,7 @@ fun ServicesScreen(
 
     visibilityTarget?.let { category ->
         val personal = pauseOnly
-        val enable = category.status == "disabled"
+        val enable = category.status != "active"
         val action = when {
             personal -> "Pause my services"
             enable -> "Enable"
@@ -151,8 +151,8 @@ fun ServicesScreen(
             title = "$action?",
             message = when {
                 personal -> "Pause all your active services in ${category.name}? Other partners are unaffected. You can enable each service again from Services."
-                enable -> "Submit ${category.name} for approval? It will become visible after admin approval."
-                else -> "Hide ${category.name} and all partners’ services in it from customers? Existing bookings will stay in place. Enabling it again requires admin approval."
+                enable -> "Enable ${category.name} for all partners immediately?"
+                else -> "Hide ${category.name} and all partners’ services in it from customers? Existing bookings will stay in place."
             },
             confirmLabel = action,
             onConfirm = {
@@ -164,7 +164,7 @@ fun ServicesScreen(
                             val success = if (personal) onPauseServices(category.id) else onSetCategoryActive(category.id, enable)
                             if (success) snackbar.show(when {
                                 personal -> "Your services are paused."
-                                enable -> "Category submitted for approval."
+                                enable -> "Category enabled."
                                 else -> "Category disabled."
                             })
                         } finally {
@@ -194,7 +194,7 @@ fun ServicesScreen(
                             snackbar.show("Category deleted.")
                         }
                         CategoryDeleteResult.HAS_SERVICES ->
-                            snackbar.show("This category still has services. All partners must move or remove them first.")
+                            snackbar.show("Delete all services in this category first, including paused services.")
                         CategoryDeleteResult.NOT_FOUND -> {
                             selectedId = null
                             snackbar.show("This category no longer exists.")
@@ -399,13 +399,13 @@ private fun CategoryDetails(
                 AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Text("Manage category", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Changes apply to all partners. Editing an active category hides it until an admin approves it again.",
+                        "Changes take effect immediately for all partners.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AppTextButton("Edit category", onEdit, enabled = !busy)
                     AppTextButton(
-                        if (category.status == "disabled") "Submit for approval" else "Disable category",
+                        if (category.status != "active") "Enable category" else "Disable category",
                         onVisibility, enabled = !busy,
                     )
                     AppTextButton("Delete category", onDelete, enabled = !busy, color = MaterialTheme.colorScheme.error)
