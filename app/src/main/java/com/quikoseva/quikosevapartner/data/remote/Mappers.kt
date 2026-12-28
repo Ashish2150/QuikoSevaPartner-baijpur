@@ -56,8 +56,8 @@ fun PartnerBookingDto.toDomain(partnerId: String, zone: ZoneId = ZoneId.systemDe
 fun PartnerCategoryDto.toDomain() = ServiceCategory(
     id = id, name = name, shortName = shortName, iconKey = iconKey,
     imageUri = ApiOrigin.resolve(imageUri), description = description,
-    // The API only returns private pending entries to their creator.
-    canManage = status.equals("pending", ignoreCase = true),
+    status = status.lowercase(),
+    canManage = canManage ?: status.equals("pending", ignoreCase = true),
 )
 
 fun ServiceCategory.toRequest(imageUrl: String = imageUri) = CategoryRequest(
