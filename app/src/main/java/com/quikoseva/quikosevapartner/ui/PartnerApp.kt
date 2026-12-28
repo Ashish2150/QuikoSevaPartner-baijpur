@@ -13,7 +13,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.HomeRepairService
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RequestQuote
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -49,12 +49,12 @@ import com.quikoseva.quikosevapartner.ui.components.rememberSnackbarController
 import com.quikoseva.quikosevapartner.ui.screens.BookingDetailScreen
 import com.quikoseva.quikosevapartner.ui.screens.BookingsScreen
 import com.quikoseva.quikosevapartner.ui.screens.CategoryFormScreen
-import com.quikoseva.quikosevapartner.ui.screens.EnquiriesScreen
-import com.quikoseva.quikosevapartner.ui.screens.EnquiryDetailScreen
+
+
 import com.quikoseva.quikosevapartner.ui.screens.LoginScreen
 import com.quikoseva.quikosevapartner.ui.screens.NotificationsScreen
 import com.quikoseva.quikosevapartner.ui.screens.ProfileScreen
-import com.quikoseva.quikosevapartner.ui.screens.QuoteFormScreen
+
 import com.quikoseva.quikosevapartner.ui.screens.ScheduleScreen
 import com.quikoseva.quikosevapartner.ui.screens.ServiceDetailScreen
 import com.quikoseva.quikosevapartner.ui.screens.ServiceFormScreen
@@ -66,21 +66,21 @@ private object Routes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
     const val BOOKINGS = "bookings"
-    const val ENQUIRIES = "enquiries"
+
     const val SERVICES = "services"
     const val SCHEDULE = "schedule"
     const val PROFILE = "profile"
     const val NOTIFICATIONS = "notifications"
     const val BOOKING = "booking/{bookingId}"
-    const val ENQUIRY = "enquiry/{enquiryId}"
-    const val QUOTE_FORM = "quote/{enquiryId}"
+
+
     const val SERVICE = "service/{serviceId}"
     const val SERVICE_FORM = "service-form?serviceId={serviceId}&categoryId={categoryId}"
     const val CATEGORY_FORM = "category-form?categoryId={categoryId}"
 
     fun booking(id: String) = "booking/${Uri.encode(id)}"
-    fun enquiry(id: String) = "enquiry/${Uri.encode(id)}"
-    fun quoteForm(id: String) = "quote/${Uri.encode(id)}"
+
+
     fun service(id: String) = "service/${Uri.encode(id)}"
     fun serviceForm(serviceId: String? = null, categoryId: String? = null): String {
         val query = listOfNotNull(
@@ -97,7 +97,7 @@ private data class TabItem(val route: String, val label: String, val icon: Image
 
 private val Tabs = listOf(
     TabItem(Routes.BOOKINGS, "Bookings", Icons.AutoMirrored.Rounded.EventNote),
-    TabItem(Routes.ENQUIRIES, "Enquiries", Icons.Rounded.RequestQuote),
+
     TabItem(Routes.SERVICES, "Services", Icons.Rounded.HomeRepairService),
     TabItem(Routes.SCHEDULE, "Availability", Icons.Rounded.CalendarMonth),
     TabItem(Routes.PROFILE, "Profile", Icons.Rounded.Person),
@@ -202,14 +202,6 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                         )
                     }
 
-                    composable(Routes.ENQUIRIES) { entry ->
-                        EnquiriesScreen(
-                            enquiries = state.enquiries,
-                            loading = state.loading,
-                            onOpenEnquiry = { navController.go(entry, Routes.enquiry(it)) },
-                        )
-                    }
-
                     composable(Routes.SERVICES) { entry ->
                         ServicesScreen(
                             state = state,
@@ -275,35 +267,6 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                             onStatusChange = { status, note, otp ->
                                 viewModel.changeBookingStatus(bookingId, status, note, otp)
                             },
-                            onBack = { navController.back(entry) },
-                        )
-                    }
-
-                    composable(
-                        route = Routes.ENQUIRY,
-                        arguments = listOf(navArgument("enquiryId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val enquiryId = entry.arguments?.getString("enquiryId").orEmpty()
-                        EnquiryDetailScreen(
-                            enquiry = state.enquiry(enquiryId),
-                            loading = state.loading,
-                            onBack = { navController.back(entry) },
-                            onSendQuote = { navController.go(entry, Routes.quoteForm(enquiryId)) },
-                            onWithdraw = { viewModel.withdrawQuote(enquiryId) },
-                            onDecline = { viewModel.declineEnquiry(enquiryId) },
-                            onOpenBooking = { navController.go(entry, Routes.booking(it)) },
-                        )
-                    }
-
-                    composable(
-                        route = Routes.QUOTE_FORM,
-                        arguments = listOf(navArgument("enquiryId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val enquiryId = entry.arguments?.getString("enquiryId").orEmpty()
-                        QuoteFormScreen(
-                            enquiry = state.enquiry(enquiryId),
-                            loading = state.loading,
-                            onSend = { draft -> viewModel.sendQuote(enquiryId, draft) },
                             onBack = { navController.back(entry) },
                         )
                     }
