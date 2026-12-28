@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -48,12 +50,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import coil.compose.SubcomposeAsyncImage
+import com.quikoseva.quikosevapartner.R
 
 // ---------------------------------------------------------------------------------------------
 // Brand
 // ---------------------------------------------------------------------------------------------
 
-/** QuikoSeva mark: a rounded tile with a ring ("Q") and an orange handle. Same artwork as the customer app. */
+/** QuikoSeva Partner logo mark. */
 @Composable
 fun BrandMark(
     size: Dp = 56.dp,
@@ -61,22 +64,14 @@ fun BrandMark(
     tile: Color = MaterialTheme.colorScheme.primary,
     ring: Color = MaterialTheme.colorScheme.onPrimary,
 ) {
-    val handleColor = MaterialTheme.colorScheme.secondary
-    Canvas(modifier.size(size).semantics { contentDescription = "QuikoSeva logo" }) {
-        val s = this.size.minDimension
-        drawRoundRect(tile, size = Size(s, s), cornerRadius = CornerRadius(s * 0.28f))
-        val stroke = s * 0.11f
-        val r = s * 0.25f
-        val c = Offset(s * 0.47f, s * 0.47f)
-        drawCircle(ring, radius = r, center = c, style = Stroke(stroke))
-        drawLine(
-            handleColor,
-            Offset(s * 0.60f, s * 0.60f),
-            Offset(s * 0.78f, s * 0.78f),
-            strokeWidth = stroke * 1.15f,
-            cap = StrokeCap.Round,
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.partner_logo),
+        contentDescription = "QuikoSeva Partner logo",
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.22f)),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 @Composable
