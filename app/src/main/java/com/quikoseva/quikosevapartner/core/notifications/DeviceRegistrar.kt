@@ -28,7 +28,14 @@ class DeviceRegistrar @Inject constructor(
     /** Registers [token] (or the current token) for the signed-in partner. No-op when signed out. */
     suspend fun register(token: String? = null): Result<Unit> {
         if (tokens.load() == null) return Result.success(Unit)
-        val value = token ?: currentToken() ?: return Result.failure(IllegalStateException("No FCM token available"))
+        var resolved = token ?: currentToken()
+        for (wait in listOf(2000L, 8000L, 30000L)) {
+            if (resolved != null) break
+            kotlinx.coroutines.delay(wait)
+            if (tokens.load() == null) return Result.success(Unit)
+            resolved = currentToken()
+        }
+        val value = resolved ?: return Result.failure(IllegalStateException("No FCM token available"))
         return apiCall(retries = 2) {
             api.registerFcmToken(FcmTokenRequest(token = value, deviceLabel = Build.MODEL?.take(100), platform = "android"))
         }
