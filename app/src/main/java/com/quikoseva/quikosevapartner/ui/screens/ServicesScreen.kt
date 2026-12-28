@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import com.quikoseva.quikosevapartner.ui.components.AppFilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,6 +155,9 @@ private fun ServiceList(
         }
         return
     }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val filter = selected?.takeIf { state.category(it) != null }
+    val visible = if (filter == null) state.services else state.servicesIn(filter)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Spacing.screenH, vertical = 16.dp),
@@ -162,7 +166,15 @@ private fun ServiceList(
         item {
             AppButton("Add service", onAddService, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
         }
-        if (state.services.isEmpty()) {
+        item {
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { AppFilterChip("All", filter == null, { selected = null }) }
+                items(state.categories, key = { it.id }) { category ->
+                    AppFilterChip(category.name, filter == category.id, { selected = category.id })
+                }
+            }
+        }
+        if (visible.isEmpty()) {
             item {
                 AppEmptyState(
                     title = "No services yet",
@@ -171,7 +183,7 @@ private fun ServiceList(
                 )
             }
         } else {
-            items(state.services, key = PartnerService::id) { service ->
+            items(visible, key = PartnerService::id) { service ->
                 ServiceCard(service, state.category(service.categoryId)?.name.orEmpty(), onClick = { onOpenService(service.id) })
             }
         }
