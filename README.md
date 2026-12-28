@@ -1,6 +1,7 @@
 # QuikoSeva Partner (Android)
 
-The service-provider app. It talks to the QuikoSeva backend (`../QuikoSevaBackend`); production code is bound to the backend; the in-memory repositories and `PartnerMockData` fixtures are used by unit tests only.
+The partner app uses the QuikoSeva backend for sign-in, bookings, services and settings.
+In-memory repositories live exclusively in `app/src/test`. Booking tests create their own cases.
 Kotlin, Jetpack Compose, Hilt, Retrofit/OkHttp + kotlinx.serialization, Firebase Auth/FCM, DataStore + Android Keystore.
 
 ## What it does
@@ -16,14 +17,13 @@ Kotlin, Jetpack Compose, Hilt, Retrofit/OkHttp + kotlinx.serialization, Firebase
 * **Notifications:** Profile → Notifications shows the server-stored history with read/unread.
 * Session handling: encrypted token storage, silent refresh, sign-out on a revoked session, clear offline/error states.
 
-Not included: partner support/issue reporting screen, start-OTP flow, quotation enquiries (the Enquiries tab is empty
-until a backend exists for it). See `../docs/STATUS.md`.
+The app does not include support tickets, start-code entry or quotation enquiries.
 
 ## Build and test
 
 ```bash
-./gradlew :app:testDebugUnitTest        # 79 tests (JVM; MockWebServer for the network layer)
-./gradlew :app:assembleDebug            # debug APK; talks to http://10.0.2.2:4000/api/v1/ by default
+./gradlew :app:testDebugUnitTest        # JVM tests including network tests
+./gradlew :app:assembleDebug            # debug APK
 ./gradlew :app:assembleRelease          # R8-minified, HTTPS-only, unsigned
 ```
 
@@ -31,9 +31,10 @@ Configuration (Gradle properties, never committed secrets):
 
 | Property | Default | Meaning |
 |---|---|---|
-| `QUIKOSEVA_API_BASE_URL` | `http://10.0.2.2:4000/api/v1/` | Debug base URL (use `http://<LAN-IP>:4000/api/v1/` on a real device) |
-| `QUIKOSEVA_PROD_API_BASE_URL` | `https://api.quikoseva.in/api/v1/` | Release base URL |
-| `QUIKOSEVA_WEB_CLIENT_ID` | empty | OAuth *Web* client id from Firebase (needed for Google sign-in) |
+| `QUIKOSEVA_API_ORIGIN` | `https://quikoseva.quiko.cloud` | Debug HTTPS origin without a path |
+| `QUIKOSEVA_WEB_CLIENT_ID` | Configured in app/build.gradle.kts | OAuth web client ID for Google sign-in |
+
+Release builds use `https://quikoseva.quiko.cloud/api/v1/`.
 
 `app/google-services.json` is the Firebase client config for package `com.quikoseva.quikosevapartner`. Google sign-in
 needs your SHA-1 registered in Firebase first: see `../docs/FIREBASE.md`.
