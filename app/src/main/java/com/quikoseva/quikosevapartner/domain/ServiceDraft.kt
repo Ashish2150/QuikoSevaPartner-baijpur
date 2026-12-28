@@ -35,6 +35,9 @@ object FormKeys {
     const val SHORT_NAME = "shortName"
     const val VALID_UNTIL = "validUntil"
     const val INCLUDED = "included"
+
+    /** A problem with the whole form (for example the server was unreachable); the reason is shown as a message. */
+    const val FORM = "form"
 }
 
 data class CategoryDraft(

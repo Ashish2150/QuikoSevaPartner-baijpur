@@ -19,17 +19,23 @@ interface PartnerCatalogRepository {
     fun service(id: String): PartnerService?
 
     /** Creates the category, or replaces the one with the same id. */
-    fun saveCategory(category: ServiceCategory)
+    suspend fun saveCategory(category: ServiceCategory)
 
     /** A category that still has services cannot be deleted; remove or move those services first. */
-    fun deleteCategory(id: String): CategoryDeleteResult
+    suspend fun deleteCategory(id: String): CategoryDeleteResult
 
-    fun saveService(service: PartnerService)
-    fun deleteService(id: String): Boolean
-    fun setServiceActive(id: String, active: Boolean)
+    suspend fun saveService(service: PartnerService)
+    suspend fun deleteService(id: String): Boolean
+    suspend fun setServiceActive(id: String, active: Boolean)
+
+    /** Reloads categories and services from their source of truth. Failures are thrown as `AppException`. */
+    suspend fun refresh() {}
+
+    /** Forgets everything held for the signed-in partner (sign-out). */
+    fun clear() {}
 }
 
-/** Keeps the catalog in memory until the partner backend is connected. */
+/** Keeps the catalog in memory. Used by unit tests; the app is bound to `RemotePartnerCatalogRepository`. */
 class InMemoryPartnerCatalogRepository(
     initialCategories: List<ServiceCategory> = emptyList(),
     initialServices: List<PartnerService> = emptyList(),
@@ -46,34 +52,34 @@ class InMemoryPartnerCatalogRepository(
 
     override fun service(id: String): PartnerService? = mutableServices.value.firstOrNull { it.id == id }
 
-    override fun saveCategory(category: ServiceCategory) {
+    override suspend fun saveCategory(category: ServiceCategory) {
         mutableCategories.update { list ->
             if (list.any { it.id == category.id }) list.map { if (it.id == category.id) category else it }
             else list + category
         }
     }
 
-    override fun deleteCategory(id: String): CategoryDeleteResult {
+    override suspend fun deleteCategory(id: String): CategoryDeleteResult {
         if (category(id) == null) return CategoryDeleteResult.NOT_FOUND
         if (mutableServices.value.any { it.categoryId == id }) return CategoryDeleteResult.HAS_SERVICES
         mutableCategories.update { list -> list.filterNot { it.id == id } }
         return CategoryDeleteResult.DELETED
     }
 
-    override fun saveService(service: PartnerService) {
+    override suspend fun saveService(service: PartnerService) {
         mutableServices.update { list ->
             if (list.any { it.id == service.id }) list.map { if (it.id == service.id) service else it }
             else list + service
         }
     }
 
-    override fun deleteService(id: String): Boolean {
+    override suspend fun deleteService(id: String): Boolean {
         val existed = service(id) != null
         mutableServices.update { list -> list.filterNot { it.id == id } }
         return existed
     }
 
-    override fun setServiceActive(id: String, active: Boolean) {
+    override suspend fun setServiceActive(id: String, active: Boolean) {
         mutableServices.update { list -> list.map { if (it.id == id) it.copy(active = active) else it } }
     }
 }

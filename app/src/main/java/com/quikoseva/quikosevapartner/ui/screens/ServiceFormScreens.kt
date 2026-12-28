@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import com.quikoseva.quikosevapartner.ui.components.LocalSnackbar
 import com.quikoseva.quikosevapartner.ui.components.Money
 import com.quikoseva.quikosevapartner.ui.components.categoryIcon
 import com.quikoseva.quikosevapartner.ui.theme.Spacing
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------------------------
 // Category form
@@ -71,13 +73,14 @@ import com.quikoseva.quikosevapartner.ui.theme.Spacing
 @Composable
 fun CategoryFormScreen(
     category: ServiceCategory?,
-    onSave: (CategoryDraft) -> Map<String, String>,
+    onSave: suspend (CategoryDraft) -> Map<String, String>,
     onBack: () -> Unit,
 ) {
     var draft by rememberSaveable(category?.id) { mutableStateOf(category?.let(CategoryDraft::from) ?: CategoryDraft()) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var saved by remember { mutableStateOf(false) }
     val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
 
     fun update(change: (CategoryDraft) -> CategoryDraft) {
         draft = change(draft)
@@ -92,11 +95,16 @@ fun CategoryFormScreen(
                     text = if (category == null) "Save category" else "Save changes",
                     onClick = {
                         if (!saved) {
-                            errors = onSave(draft)
-                            if (errors.isEmpty()) {
-                                saved = true
-                                snackbar.show(if (category == null) "Category added." else "Category updated.")
-                                onBack()
+                            // Busy until the server has answered; a refusal re-enables the button.
+                            saved = true
+                            scope.launch {
+                                errors = onSave(draft)
+                                if (errors.isEmpty()) {
+                                    snackbar.show(if (category == null) "Category added." else "Category updated.")
+                                    onBack()
+                                } else {
+                                    saved = false
+                                }
                             }
                         }
                     },
@@ -174,7 +182,7 @@ fun ServiceFormScreen(
     categories: List<ServiceCategory>,
     initialCategoryId: String?,
     serviceRadiusKm: Int,
-    onSave: (ServiceDraft) -> Map<String, String>,
+    onSave: suspend (ServiceDraft) -> Map<String, String>,
     onBack: () -> Unit,
 ) {
     var draft by rememberSaveable(service?.id) {
@@ -187,6 +195,7 @@ fun ServiceFormScreen(
     var saved by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<PackageDraft?>(null) }
     val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
 
     fun update(change: (ServiceDraft) -> ServiceDraft) {
         draft = change(draft)
@@ -201,11 +210,16 @@ fun ServiceFormScreen(
                     text = if (service == null) "Save service" else "Save changes",
                     onClick = {
                         if (!saved) {
-                            errors = onSave(draft)
-                            if (errors.isEmpty()) {
-                                saved = true
-                                snackbar.show(if (service == null) "Service added." else "Service updated.")
-                                onBack()
+                            // Busy until the server has answered; a refusal re-enables the button.
+                            saved = true
+                            scope.launch {
+                                errors = onSave(draft)
+                                if (errors.isEmpty()) {
+                                    snackbar.show(if (service == null) "Service added." else "Service updated.")
+                                    onBack()
+                                } else {
+                                    saved = false
+                                }
                             }
                         }
                     },

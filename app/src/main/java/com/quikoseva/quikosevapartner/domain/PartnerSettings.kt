@@ -17,7 +17,8 @@ object ServiceRadius {
     fun coerce(km: Int): Int = km.coerceIn(MIN, MAX)
 }
 
-enum class BlockResult { BLOCKED, INVALID, ALREADY_BLOCKED }
+/** [FAILED]: the server could not be reached or refused; nothing changed and the reason was shown to the partner. */
+enum class BlockResult { BLOCKED, INVALID, ALREADY_BLOCKED, FAILED }
 
 object EmailRules {
     private val pattern = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$")

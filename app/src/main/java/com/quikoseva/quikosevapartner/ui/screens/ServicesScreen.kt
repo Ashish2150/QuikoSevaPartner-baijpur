@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import com.quikoseva.quikosevapartner.ui.components.LocalSnackbar
 import com.quikoseva.quikosevapartner.ui.components.Money
 import com.quikoseva.quikosevapartner.ui.components.categoryIcon
 import com.quikoseva.quikosevapartner.ui.theme.Spacing
+import kotlinx.coroutines.launch
 
 private enum class ServicesTab(val label: String) { SERVICES("Services"), CATEGORIES("Categories") }
 
@@ -67,11 +69,12 @@ fun ServicesScreen(
     onOpenService: (String) -> Unit,
     onAddCategory: () -> Unit,
     onEditCategory: (String) -> Unit,
-    onDeleteCategory: (String) -> CategoryDeleteResult,
+    onDeleteCategory: suspend (String) -> CategoryDeleteResult,
 ) {
     var tab by rememberSaveable { mutableStateOf(ServicesTab.SERVICES) }
     var categoryToDelete by remember { mutableStateOf<ServiceCategory?>(null) }
     val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
 
     AppScreen(
         topBar = {
@@ -117,11 +120,14 @@ fun ServicesScreen(
             destructive = true,
             onConfirm = {
                 categoryToDelete = null
-                when (onDeleteCategory(category.id)) {
-                    CategoryDeleteResult.DELETED -> snackbar.show("Category deleted.")
-                    CategoryDeleteResult.HAS_SERVICES ->
-                        snackbar.show("Move or delete this category's services first.")
-                    CategoryDeleteResult.NOT_FOUND -> snackbar.show("This category no longer exists.")
+                scope.launch {
+                    when (onDeleteCategory(category.id)) {
+                        CategoryDeleteResult.DELETED -> snackbar.show("Category deleted.")
+                        CategoryDeleteResult.HAS_SERVICES ->
+                            snackbar.show("Move or delete this category's services first.")
+                        CategoryDeleteResult.NOT_FOUND -> snackbar.show("This category no longer exists.")
+                        CategoryDeleteResult.FAILED -> Unit // the reason was already shown
+                    }
                 }
             },
             onDismiss = { categoryToDelete = null },

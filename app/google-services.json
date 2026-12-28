@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "486106289701",
+    "project_id": "quikoseva",
+    "storage_bucket": "quikoseva.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:486106289701:android:f38c18498491061a5591cc",
+        "android_client_info": {
+          "package_name": "com.quikoseva.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChluYmRWSN_V3QCNbc_YmSJDJKA8YBC9s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:486106289701:android:87b98a166ba567705591cc",
+        "android_client_info": {
+          "package_name": "com.quikoseva.quikosevapartner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChluYmRWSN_V3QCNbc_YmSJDJKA8YBC9s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

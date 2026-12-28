@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner
 
 import com.quikoseva.quikosevapartner.data.InMemoryPartnerCatalogRepository
+import kotlinx.coroutines.runBlocking
 import com.quikoseva.quikosevapartner.domain.BookingModel
 import com.quikoseva.quikosevapartner.domain.CategoryDeleteResult
 import com.quikoseva.quikosevapartner.domain.CategoryDraft
@@ -26,12 +27,12 @@ class ServiceCatalogTest {
     )
 
     @Test
-    fun `valid category draft has no errors`() {
+    fun `valid category draft has no errors`() = runBlocking<Unit> {
         assertTrue(validCategory().validate().isEmpty())
     }
 
     @Test
-    fun `category draft requires name short name and image`() {
+    fun `category draft requires name short name and image`() = runBlocking<Unit> {
         val errors = CategoryDraft().validate()
 
         assertTrue(FormKeys.NAME in errors)
@@ -40,7 +41,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `category draft trims values into the category`() {
+    fun `category draft trims values into the category`() = runBlocking<Unit> {
         val category = validCategory().copy(name = "  Electrician ").toCategory("c1")
 
         assertEquals("Electrician", category.name)
@@ -48,12 +49,12 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `valid service draft has no errors`() {
+    fun `valid service draft has no errors`() = runBlocking<Unit> {
         assertTrue(validService().validate().isEmpty())
     }
 
     @Test
-    fun `service draft reports every missing required field`() {
+    fun `service draft reports every missing required field`() = runBlocking<Unit> {
         val errors = ServiceDraft().validate()
 
         listOf(
@@ -63,7 +64,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `service draft rejects zero price and bad optional amounts`() {
+    fun `service draft rejects zero price and bad optional amounts`() = runBlocking<Unit> {
         val errors = validService().copy(startingPrice = "0", visitingCharge = "abc", experienceYears = "99").validate()
 
         assertTrue(FormKeys.PRICE in errors)
@@ -72,7 +73,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `package model needs at least one package`() {
+    fun `package model needs at least one package`() = runBlocking<Unit> {
         val draft = validService().copy(bookingModel = BookingModel.PACKAGE)
         assertTrue(FormKeys.PACKAGES in draft.validate())
 
@@ -81,7 +82,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `time slot models need a slot but day based models do not`() {
+    fun `time slot models need a slot but day based models do not`() = runBlocking<Unit> {
         assertTrue(FormKeys.SLOTS in validService().copy(timeSlots = emptySet()).validate())
         assertFalse(
             FormKeys.SLOTS in validService().copy(bookingModel = BookingModel.RENTAL, timeSlots = emptySet()).validate(),
@@ -89,14 +90,14 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `day based service is saved without time slots`() {
+    fun `day based service is saved without time slots`() = runBlocking<Unit> {
         val service = validService().copy(bookingModel = BookingModel.MULTI_DAY).toService("s1")
 
         assertTrue(service.timeSlots.isEmpty())
     }
 
     @Test
-    fun `draft round trips through a service`() {
+    fun `draft round trips through a service`() = runBlocking<Unit> {
         val service = validService().copy(inclusions = "Wiring\n\n Testing ", materialCharge = "50").toService("s1")
         val back = ServiceDraft.from(service)
 
@@ -107,7 +108,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `repository creates updates and deletes categories and services`() {
+    fun `repository creates updates and deletes categories and services`() = runBlocking<Unit> {
         val repository = InMemoryPartnerCatalogRepository()
         val categoryId = repository.newId()
         repository.saveCategory(validCategory().toCategory(categoryId))
@@ -130,7 +131,7 @@ class ServiceCatalogTest {
     }
 
     @Test
-    fun `category with services cannot be deleted`() {
+    fun `category with services cannot be deleted`() = runBlocking<Unit> {
         val repository = InMemoryPartnerCatalogRepository()
         repository.saveCategory(validCategory().toCategory("cat-1"))
         repository.saveService(validService("cat-1").toService("s1"))

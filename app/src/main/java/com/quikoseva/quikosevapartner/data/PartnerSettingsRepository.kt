@@ -1,23 +1,17 @@
 package com.quikoseva.quikosevapartner.data
 
-import com.quikoseva.quikosevapartner.data.mock.PartnerMockData
 import com.quikoseva.quikosevapartner.domain.BlockResult
 import com.quikoseva.quikosevapartner.domain.EmailRules
 import com.quikoseva.quikosevapartner.domain.PartnerSettings
 import com.quikoseva.quikosevapartner.domain.ServiceRadius
 import com.quikoseva.quikosevapartner.domain.UnavailableEntry
 import com.quikoseva.quikosevapartner.domain.WorkingSchedule
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.util.UUID
-import javax.inject.Singleton
 
 /** Availability, service area and customer blocking. These apply across all of the partner's services. */
 interface PartnerSettingsRepository {
@@ -25,15 +19,21 @@ interface PartnerSettingsRepository {
     val schedule: StateFlow<WorkingSchedule>
     val unavailable: StateFlow<List<UnavailableEntry>>
 
-    fun setServiceArea(label: String, radiusKm: Int)
-    fun blockEmail(email: String): BlockResult
-    fun unblockEmail(email: String)
+    suspend fun setServiceArea(label: String, radiusKm: Int)
+    suspend fun blockEmail(email: String): BlockResult
+    suspend fun unblockEmail(email: String)
 
-    fun setSchedule(schedule: WorkingSchedule)
+    suspend fun setSchedule(schedule: WorkingSchedule)
 
     /** Blocks [slots] on [date]; an empty set blocks the whole day. Merges with an existing entry for the date. */
-    fun addUnavailable(date: LocalDate, slots: Set<String>)
-    fun removeUnavailable(id: String)
+    suspend fun addUnavailable(date: LocalDate, slots: Set<String>)
+    suspend fun removeUnavailable(id: String)
+
+    /** Reloads schedule, unavailable dates and settings from their source of truth. Failures are thrown as `AppException`. */
+    suspend fun refresh() {}
+
+    /** Forgets everything held for the signed-in partner (sign-out). */
+    fun clear() {}
 }
 
 class InMemoryPartnerSettingsRepository(
@@ -49,13 +49,13 @@ class InMemoryPartnerSettingsRepository(
     override val schedule: StateFlow<WorkingSchedule> = mutableSchedule.asStateFlow()
     override val unavailable: StateFlow<List<UnavailableEntry>> = mutableUnavailable.asStateFlow()
 
-    override fun setServiceArea(label: String, radiusKm: Int) {
+    override suspend fun setServiceArea(label: String, radiusKm: Int) {
         mutableSettings.update {
             it.copy(serviceAreaLabel = label.trim(), serviceRadiusKm = ServiceRadius.coerce(radiusKm))
         }
     }
 
-    override fun blockEmail(email: String): BlockResult {
+    override suspend fun blockEmail(email: String): BlockResult {
         if (!EmailRules.isValid(email)) return BlockResult.INVALID
         val normalized = EmailRules.normalize(email)
         var result = BlockResult.BLOCKED
@@ -70,16 +70,16 @@ class InMemoryPartnerSettingsRepository(
         return result
     }
 
-    override fun unblockEmail(email: String) {
+    override suspend fun unblockEmail(email: String) {
         val normalized = EmailRules.normalize(email)
         mutableSettings.update { it.copy(blockedEmails = it.blockedEmails - normalized) }
     }
 
-    override fun setSchedule(schedule: WorkingSchedule) {
+    override suspend fun setSchedule(schedule: WorkingSchedule) {
         mutableSchedule.value = schedule
     }
 
-    override fun addUnavailable(date: LocalDate, slots: Set<String>) {
+    override suspend fun addUnavailable(date: LocalDate, slots: Set<String>) {
         mutableUnavailable.update { list ->
             val existing = list.firstOrNull { it.date == date }
             val merged = when {
@@ -91,24 +91,7 @@ class InMemoryPartnerSettingsRepository(
         }
     }
 
-    override fun removeUnavailable(id: String) {
+    override suspend fun removeUnavailable(id: String) {
         mutableUnavailable.update { list -> list.filterNot { it.id == id } }
     }
-}
-
-/** Bindings for the seeded in-memory stores. Replace these with API-backed implementations later. */
-@Module
-@InstallIn(SingletonComponent::class)
-object PartnerStoreModule {
-    @Provides
-    @Singleton
-    fun provideCatalog(): PartnerCatalogRepository =
-        InMemoryPartnerCatalogRepository(PartnerMockData.categories(), PartnerMockData.services())
-
-    @Provides
-    @Singleton
-    fun provideSettings(): PartnerSettingsRepository = InMemoryPartnerSettingsRepository(
-        initialSettings = PartnerMockData.settings(),
-        initialUnavailable = PartnerMockData.unavailable(),
-    )
 }

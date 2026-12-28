@@ -1,7 +1,6 @@
 package com.quikoseva.quikosevapartner.data
 
 import android.util.Log
-import com.quikoseva.quikosevapartner.data.mock.PartnerMockData
 import com.quikoseva.quikosevapartner.domain.BookingStatus
 import com.quikoseva.quikosevapartner.domain.BookingStatusRules
 import com.quikoseva.quikosevapartner.domain.PartnerBooking
@@ -10,15 +9,10 @@ import com.quikoseva.quikosevapartner.domain.PartnerPrincipal
 import com.quikoseva.quikosevapartner.domain.PartnerRole
 import com.quikoseva.quikosevapartner.domain.StatusEvent
 import com.quikoseva.quikosevapartner.domain.StatusUpdateResult
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDateTime
-import javax.inject.Singleton
 
 interface PartnerBookingRepository {
     val allBookings: StateFlow<List<PartnerBooking>>
@@ -29,16 +23,22 @@ interface PartnerBookingRepository {
      * Moves a booking to [nextStatus] if the status graph allows it. [note] is recorded in the history (the reason
      * for a rejection or cancellation). [otp] must match the booking's start code when the work is started.
      */
-    fun changeStatus(
+    suspend fun changeStatus(
         principal: PartnerPrincipal?,
         bookingId: String,
         nextStatus: BookingStatus,
         note: String = "",
         otp: String? = null,
     ): StatusUpdateResult
+
+    /** Reloads the bookings for [principal] from their source of truth. Failures are thrown as `AppException`. */
+    suspend fun refresh(principal: PartnerPrincipal?) {}
+
+    /** Forgets everything held for the signed-in partner (sign-out). */
+    fun clear() {}
 }
 
-/** Holds bookings in memory until the booking backend is connected. */
+/** Holds bookings in memory. Used by unit tests; the app is bound to `RemotePartnerBookingRepository`. */
 class InMemoryPartnerBookingRepository(
     initialBookings: List<PartnerBooking> = emptyList(),
     private val clock: () -> LocalDateTime = { LocalDateTime.now() },
@@ -54,8 +54,7 @@ class InMemoryPartnerBookingRepository(
             it.id == bookingId && PartnerBookingAccessPolicy.canView(principal, it)
         }
 
-    @Synchronized
-    override fun changeStatus(
+    override suspend fun changeStatus(
         principal: PartnerPrincipal?,
         bookingId: String,
         nextStatus: BookingStatus,
@@ -83,14 +82,4 @@ class InMemoryPartnerBookingRepository(
     private companion object {
         const val TAG = "PartnerBookings"
     }
-}
-
-@Module
-@InstallIn(SingletonComponent::class)
-object PartnerRepositoryModule {
-    /** Swap the seeded in-memory repository for an API-backed one here; nothing else changes. */
-    @Provides
-    @Singleton
-    fun providePartnerBookingRepository(): PartnerBookingRepository =
-        InMemoryPartnerBookingRepository(PartnerMockData.bookings())
 }

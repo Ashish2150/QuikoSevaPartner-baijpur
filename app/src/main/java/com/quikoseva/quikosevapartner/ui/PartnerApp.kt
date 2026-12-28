@@ -24,10 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -50,6 +52,7 @@ import com.quikoseva.quikosevapartner.ui.screens.CategoryFormScreen
 import com.quikoseva.quikosevapartner.ui.screens.EnquiriesScreen
 import com.quikoseva.quikosevapartner.ui.screens.EnquiryDetailScreen
 import com.quikoseva.quikosevapartner.ui.screens.LoginScreen
+import com.quikoseva.quikosevapartner.ui.screens.NotificationsScreen
 import com.quikoseva.quikosevapartner.ui.screens.ProfileScreen
 import com.quikoseva.quikosevapartner.ui.screens.QuoteFormScreen
 import com.quikoseva.quikosevapartner.ui.screens.ScheduleScreen
@@ -57,6 +60,7 @@ import com.quikoseva.quikosevapartner.ui.screens.ServiceDetailScreen
 import com.quikoseva.quikosevapartner.ui.screens.ServiceFormScreen
 import com.quikoseva.quikosevapartner.ui.screens.ServicesScreen
 import com.quikoseva.quikosevapartner.ui.theme.QuikoSevaPartnerTheme
+import kotlinx.coroutines.launch
 
 private object Routes {
     const val SPLASH = "splash"
@@ -66,6 +70,7 @@ private object Routes {
     const val SERVICES = "services"
     const val SCHEDULE = "schedule"
     const val PROFILE = "profile"
+    const val NOTIFICATIONS = "notifications"
     const val BOOKING = "booking/{bookingId}"
     const val ENQUIRY = "enquiry/{enquiryId}"
     const val QUOTE_FORM = "quote/{enquiryId}"
@@ -100,6 +105,9 @@ private val Tabs = listOf(
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
+/** Booking ids are UUIDs; anything else in a notification target is ignored. */
+private val BOOKING_ID = Regex("^[A-Za-z0-9-]{1,64}$")
+
 /** Navigates only while [entry] is the visible destination, so repeated taps cannot push duplicates. */
 private fun NavController.go(entry: NavBackStackEntry, route: String) {
     if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) navigate(route)
@@ -117,6 +125,14 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val snackbar = rememberSnackbarController()
+    val scope = rememberCoroutineScope()
+    val pendingTarget by viewModel.pendingTarget.collectAsStateWithLifecycle()
+
+    // Server refusals and connection problems reported by the view model.
+    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.show(it) } }
+
+    // Pick up changes made elsewhere (a customer's cancellation, the admin) whenever the app comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     // Keep the destination in step with the session, without resetting the stack on recreation.
     val sessionKey = when (state.session) {
@@ -131,6 +147,18 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
             2 -> if (current == Routes.LOGIN || current == Routes.SPLASH) {
                 navController.navigate(Routes.BOOKINGS) { popUpTo(0) { inclusive = true } }
             }
+        }
+    }
+
+    // A tapped push notification opens its booking once the partner is signed in and the stack is ready.
+    LaunchedEffect(pendingTarget, sessionKey, currentRoute) {
+        val bookingId = pendingTarget?.removePrefix("booking:")?.takeIf { BOOKING_ID.matches(it) } ?: run {
+            if (pendingTarget != null) viewModel.targetHandled()
+            return@LaunchedEffect
+        }
+        if (sessionKey == 2 && currentRoute != null && currentRoute != Routes.LOGIN && currentRoute != Routes.SPLASH) {
+            navController.navigate(Routes.booking(bookingId)) { launchSingleTop = true }
+            viewModel.targetHandled()
         }
     }
 
@@ -204,7 +232,7 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                         )
                     }
 
-                    composable(Routes.PROFILE) {
+                    composable(Routes.PROFILE) { entry ->
                         val account = (state.session as? SessionState.SignedIn)?.account
                         if (account != null) {
                             ProfileScreen(
@@ -215,11 +243,22 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                                 onSaveServiceArea = viewModel::saveServiceArea,
                                 onBlockEmail = viewModel::blockEmail,
                                 onUnblockEmail = viewModel::unblockEmail,
+                                onOpenNotifications = { navController.go(entry, Routes.NOTIFICATIONS) },
                                 onSignOut = viewModel::signOut,
                             )
                         } else {
                             AppLoading(label = "Loading profile")
                         }
+                    }
+
+                    composable(Routes.NOTIFICATIONS) { entry ->
+                        NotificationsScreen(
+                            onBack = { navController.back(entry) },
+                            onOpenTarget = { target ->
+                                val id = target.removePrefix("booking:")
+                                if (target.startsWith("booking:") && BOOKING_ID.matches(id)) navController.go(entry, Routes.booking(id))
+                            },
+                        )
                     }
 
                     composable(
@@ -283,10 +322,14 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                             onBack = { navController.back(entry) },
                             onEdit = { navController.go(entry, Routes.serviceForm(serviceId = serviceId)) },
                             onDelete = {
-                                if (viewModel.deleteService(serviceId)) toast.show("Service deleted.")
-                                navController.back(entry)
+                                scope.launch {
+                                    if (viewModel.deleteService(serviceId)) {
+                                        toast.show("Service deleted.")
+                                        navController.back(entry)
+                                    }
+                                }
                             },
-                            onActiveChange = { viewModel.setServiceActive(serviceId, it) },
+                            onActiveChange = { active -> scope.launch { viewModel.setServiceActive(serviceId, active) } },
                         )
                     }
 

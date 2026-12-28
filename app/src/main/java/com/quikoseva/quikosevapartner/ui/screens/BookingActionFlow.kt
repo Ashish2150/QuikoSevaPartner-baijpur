@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import com.quikoseva.quikosevapartner.ui.components.AppConfirmationDialog
 import com.quikoseva.quikosevapartner.ui.components.AppTextField
 import com.quikoseva.quikosevapartner.ui.components.LocalSnackbar
 import java.io.Serializable
+import kotlinx.coroutines.launch
 
 /** A status change waiting for the partner's confirmation. Survives rotation and process death. */
 internal data class PendingBookingAction(val bookingId: String, val target: BookingStatus) : Serializable
@@ -50,8 +52,10 @@ internal fun BookingActionFlow(
     booking: PartnerBooking?,
     target: BookingStatus?,
     onDismiss: () -> Unit,
-    onSubmit: (note: String, otp: String?) -> StatusUpdateResult,
+    onSubmit: suspend (note: String, otp: String?) -> StatusUpdateResult,
 ) {
+    // Kept above the early returns so the scope outlives the dialog until the server's answer has been handled.
+    val scope = rememberCoroutineScope()
     if (target == null) return
     val action = booking?.let { current ->
         BookingStatusRules.partnerActions(current.status).firstOrNull { it.target == target }
@@ -65,10 +69,8 @@ internal fun BookingActionFlow(
     var submitted by remember(target) { mutableStateOf(false) }
     var otpError by remember(target) { mutableStateOf<String?>(null) }
 
-    fun submit(note: String, otp: String?) {
-        if (submitted) return
-        submitted = true
-        when (onSubmit(note, otp)) {
+    fun handleResult(result: StatusUpdateResult) {
+        when (result) {
             StatusUpdateResult.UPDATED -> {
                 snackbar.show(action.successMessage)
                 onDismiss()
@@ -89,7 +91,16 @@ internal fun BookingActionFlow(
                 snackbar.show("This booking is no longer available.")
                 onDismiss()
             }
+            // Nothing changed and the reason was already shown: keep the dialog so the partner can try again.
+            StatusUpdateResult.FAILED -> submitted = false
         }
+    }
+
+    // The dialog stays open until the server has answered; the answer, not the tap, decides what happens next.
+    fun submit(note: String, otp: String?) {
+        if (submitted) return
+        submitted = true
+        scope.launch { handleResult(onSubmit(note, otp)) }
     }
 
     when {

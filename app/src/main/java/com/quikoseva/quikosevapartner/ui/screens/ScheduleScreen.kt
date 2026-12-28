@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import com.quikoseva.quikosevapartner.ui.components.LocalSnackbar
 import com.quikoseva.quikosevapartner.ui.theme.Spacing
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * Availability tab: the partner's regular working days and hours, plus dates or slots they cannot work.
@@ -56,10 +58,12 @@ fun ScheduleScreen(
     unavailable: List<UnavailableEntry>,
     onToggleDay: (DayOfWeek) -> Unit,
     onToggleSlot: (String) -> Unit,
-    onAddUnavailable: (LocalDate, Set<String>) -> Unit,
-    onRemoveUnavailable: (String) -> Unit,
+    onAddUnavailable: suspend (LocalDate, Set<String>) -> Boolean,
+    onRemoveUnavailable: suspend (String) -> Boolean,
 ) {
     val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    var submitting by remember { mutableStateOf(false) }
     var blockDate by remember { mutableStateOf<LocalDate?>(null) }
     var blockSlots by remember { mutableStateOf<Set<String>>(emptySet()) }
     var dateError by remember { mutableStateOf<String?>(null) }
@@ -140,11 +144,17 @@ fun ScheduleScreen(
                                 val date = blockDate
                                 if (date == null) {
                                     dateError = "Choose a date to block."
-                                } else {
-                                    onAddUnavailable(date, blockSlots)
-                                    snackbar.show("${DateFormats.short(date)} marked unavailable.")
-                                    blockDate = null
-                                    blockSlots = emptySet()
+                                } else if (!submitting) {
+                                    submitting = true
+                                    val slots = blockSlots
+                                    scope.launch {
+                                        if (onAddUnavailable(date, slots)) {
+                                            snackbar.show("${DateFormats.short(date)} marked unavailable.")
+                                            blockDate = null
+                                            blockSlots = emptySet()
+                                        }
+                                        submitting = false
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -165,8 +175,11 @@ fun ScheduleScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         entries.forEach { entry ->
                             UnavailableCard(entry) {
-                                onRemoveUnavailable(entry.id)
-                                snackbar.show("${DateFormats.short(entry.date)} is available again.")
+                                scope.launch {
+                                    if (onRemoveUnavailable(entry.id)) {
+                                        snackbar.show("${DateFormats.short(entry.date)} is available again.")
+                                    }
+                                }
                             }
                         }
                     }

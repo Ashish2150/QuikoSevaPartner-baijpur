@@ -63,7 +63,8 @@ data class PartnerService(
     val thumbnail: String get() = images.firstOrNull().orEmpty()
 }
 
-enum class CategoryDeleteResult { DELETED, NOT_FOUND, HAS_SERVICES }
+/** [FAILED]: the server could not be reached or refused; nothing changed and the reason was shown to the partner. */
+enum class CategoryDeleteResult { DELETED, NOT_FOUND, HAS_SERVICES, FAILED }
 
 /** Icon keys understood by the customer app's category grid. */
 object CategoryIcons {

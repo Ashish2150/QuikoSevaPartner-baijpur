@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner
 
 import com.quikoseva.quikosevapartner.data.InMemoryPartnerBookingRepository
+import kotlinx.coroutines.runBlocking
 import com.quikoseva.quikosevapartner.domain.BookingStatus
 import com.quikoseva.quikosevapartner.domain.BookingStatusRules
 import com.quikoseva.quikosevapartner.domain.PartnerBooking
@@ -40,12 +41,12 @@ class PartnerBookingAccessTest {
     )
 
     @Test
-    fun `repository starts empty by default`() {
+    fun `repository starts empty by default`() = runBlocking<Unit> {
         assertTrue(InMemoryPartnerBookingRepository().assignedBookings(partner).isEmpty())
     }
 
     @Test
-    fun `partner only sees bookings assigned to its own account`() {
+    fun `partner only sees bookings assigned to its own account`() = runBlocking<Unit> {
         val visible = repository.assignedBookings(partner)
 
         assertEquals(listOf("b1", "b2"), visible.map { it.id })
@@ -53,20 +54,20 @@ class PartnerBookingAccessTest {
     }
 
     @Test
-    fun `customer role and signed out users see nothing`() {
+    fun `customer role and signed out users see nothing`() = runBlocking<Unit> {
         assertTrue(repository.assignedBookings(PartnerPrincipal(partner.id, PartnerRole.CUSTOMER)).isEmpty())
         assertTrue(repository.assignedBookings(null).isEmpty())
         assertNull(repository.assignedBooking(null, "b1"))
     }
 
     @Test
-    fun `bookings assigned to another partner cannot be opened`() {
+    fun `bookings assigned to another partner cannot be opened`() = runBlocking<Unit> {
         assertNull(repository.assignedBooking(partner, "other"))
         assertEquals("b1", repository.assignedBooking(partner, "b1")?.id)
     }
 
     @Test
-    fun `status graph matches the customer app`() {
+    fun `status graph matches the customer app`() = runBlocking<Unit> {
         assertTrue(BookingStatusRules.canTransition(BookingStatus.REQUESTED, BookingStatus.AWAITING_CONFIRMATION))
         assertTrue(BookingStatusRules.canTransition(BookingStatus.AWAITING_CONFIRMATION, BookingStatus.REJECTED))
         assertTrue(BookingStatusRules.canTransition(BookingStatus.CONFIRMED, BookingStatus.ON_THE_WAY))
@@ -80,7 +81,7 @@ class PartnerBookingAccessTest {
     }
 
     @Test
-    fun `status changes update only assigned bookings and reject invalid transitions`() {
+    fun `status changes update only assigned bookings and reject invalid transitions`() = runBlocking<Unit> {
         assertEquals(
             StatusUpdateResult.UPDATED,
             repository.changeStatus(partner, "b1", BookingStatus.AWAITING_CONFIRMATION),

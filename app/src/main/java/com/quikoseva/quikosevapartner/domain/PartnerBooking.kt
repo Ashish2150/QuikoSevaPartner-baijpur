@@ -99,6 +99,9 @@ enum class StatusUpdateResult {
 
     /** The booking is already in the requested status, typically a repeated tap. */
     ALREADY_APPLIED,
+
+    /** The server could not be reached or refused the change; nothing changed and the reason was shown to the partner. */
+    FAILED,
 }
 
 /** A status change the partner can make from the current status. */

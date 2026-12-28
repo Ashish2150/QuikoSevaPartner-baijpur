@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner
 
 import com.quikoseva.quikosevapartner.data.InMemoryPartnerBookingRepository
+import kotlinx.coroutines.runBlocking
 import com.quikoseva.quikosevapartner.data.InMemoryPartnerEnquiryRepository
 import com.quikoseva.quikosevapartner.data.mock.PartnerMockData
 import com.quikoseva.quikosevapartner.domain.BookingKind
@@ -40,7 +41,7 @@ class PartnerWorkflowTest {
     // --- Mock data ----------------------------------------------------------------------------
 
     @Test
-    fun `mock data covers every status and booking kind for the signed in partner`() {
+    fun `mock data covers every status and booking kind for the signed in partner`() = runBlocking<Unit> {
         val visible = bookingRepo().assignedBookings(partner)
         BookingStatus.entries.forEach { status ->
             assertTrue("no mock booking is $status", visible.any { it.status == status })
@@ -52,7 +53,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `other partners data is never visible`() {
+    fun `other partners data is never visible`() = runBlocking<Unit> {
         assertNull(bookingRepo().assignedBooking(partner, "bk-9999"))
         assertNull(enquiryRepo().enquiry(partner, "enq-9999"))
         assertTrue(PartnerEnquiryAccessPolicy.visibleEnquiries(null, PartnerMockData.enquiries()).isEmpty())
@@ -64,14 +65,14 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `mock data never throws for slot parsing`() {
+    fun `mock data never throws for slot parsing`() = runBlocking<Unit> {
         PartnerMockData.bookings().forEach { it.slot }
     }
 
     // --- Booking actions ----------------------------------------------------------------------
 
     @Test
-    fun `every offered action is a legal transition and closed bookings offer none`() {
+    fun `every offered action is a legal transition and closed bookings offer none`() = runBlocking<Unit> {
         BookingStatus.entries.forEach { status ->
             BookingStatusRules.partnerActions(status).forEach { action ->
                 assertTrue("$status -> ${action.target}", BookingStatusRules.canTransition(status, action.target))
@@ -82,13 +83,13 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `awaiting confirmation offers accept and reject only`() {
+    fun `awaiting confirmation offers accept and reject only`() = runBlocking<Unit> {
         val targets = BookingStatusRules.partnerActions(BookingStatus.AWAITING_CONFIRMATION).map { it.target }
         assertEquals(listOf(BookingStatus.CONFIRMED, BookingStatus.REJECTED), targets)
     }
 
     @Test
-    fun `accepting a request records history and a repeat tap is reported as already applied`() {
+    fun `accepting a request records history and a repeat tap is reported as already applied`() = runBlocking<Unit> {
         val repo = bookingRepo()
         val request = repo.assignedBookings(partner).first { it.status == BookingStatus.AWAITING_CONFIRMATION }
         val historySize = request.history.size
@@ -102,7 +103,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `rejection reason is kept as the closing note`() {
+    fun `rejection reason is kept as the closing note`() = runBlocking<Unit> {
         val repo = bookingRepo()
         val request = repo.assignedBookings(partner).first { it.status == BookingStatus.AWAITING_CONFIRMATION }
 
@@ -112,7 +113,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `starting work needs the matching code and a wrong code changes nothing`() {
+    fun `starting work needs the matching code and a wrong code changes nothing`() = runBlocking<Unit> {
         val repo = bookingRepo()
         val arrived = repo.assignedBookings(partner).first { it.status == BookingStatus.ARRIVED && it.startOtp != null }
         val otp = arrived.startOtp!!
@@ -124,7 +125,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `completed bookings cannot be reopened or cancelled`() {
+    fun `completed bookings cannot be reopened or cancelled`() = runBlocking<Unit> {
         val repo = bookingRepo()
         val done = firstWith(BookingStatus.COMPLETED)
         assertEquals(StatusUpdateResult.INVALID_TRANSITION, repo.changeStatus(partner, done.id, BookingStatus.CANCELLED))
@@ -132,7 +133,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `customer phone is released only while the booking is active`() {
+    fun `customer phone is released only while the booking is active`() = runBlocking<Unit> {
         val bookings = bookingRepo().assignedBookings(partner)
         bookings.filter { it.status.isNew }.forEach { assertFalse(it.canContactCustomer) }
         bookings.filter { it.status.isClosed }.forEach { assertFalse(it.canContactCustomer) }
@@ -142,14 +143,14 @@ class PartnerWorkflowTest {
     // --- Filters ------------------------------------------------------------------------------
 
     @Test
-    fun `every booking belongs to exactly one tab`() {
+    fun `every booking belongs to exactly one tab`() = runBlocking<Unit> {
         val bookings = bookingRepo().assignedBookings(partner)
         val total = BookingTab.entries.sumOf { BookingListFilter.count(bookings, it) }
         assertEquals(bookings.size, total)
     }
 
     @Test
-    fun `kind filter narrows a tab and null keeps everything`() {
+    fun `kind filter narrows a tab and null keeps everything`() = runBlocking<Unit> {
         val bookings = bookingRepo().assignedBookings(partner)
         BookingTab.entries.forEach { tab ->
             val all = BookingListFilter.apply(bookings, tab, null)
@@ -162,13 +163,13 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `filters cope with an empty list`() {
+    fun `filters cope with an empty list`() = runBlocking<Unit> {
         BookingTab.entries.forEach { assertTrue(BookingListFilter.apply(emptyList(), it, null).isEmpty()) }
         EnquiryTab.entries.forEach { assertTrue(EnquiryListFilter.apply(emptyList(), it).isEmpty()) }
     }
 
     @Test
-    fun `every enquiry belongs to exactly one tab`() {
+    fun `every enquiry belongs to exactly one tab`() = runBlocking<Unit> {
         val enquiries = enquiryRepo().allEnquiries.value.filter { it.partnerId == partner.id }
         assertEquals(enquiries.size, EnquiryTab.entries.sumOf { EnquiryListFilter.count(enquiries, it) })
     }
@@ -184,7 +185,7 @@ class PartnerWorkflowTest {
     )
 
     @Test
-    fun `quote validation reports every problem`() {
+    fun `quote validation reports every problem`() = runBlocking<Unit> {
         val errors = QuoteDraft().validate(today)
         assertTrue(errors.containsKey(FormKeys.PRICE))
         assertTrue(errors.containsKey(FormKeys.DURATION))
@@ -194,7 +195,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `quote validation rejects bad price and dates`() {
+    fun `quote validation rejects bad price and dates`() = runBlocking<Unit> {
         assertTrue(validDraft().copy(price = "0").validate(today).containsKey(FormKeys.PRICE))
         assertTrue(validDraft().copy(price = "-5").validate(today).containsKey(FormKeys.PRICE))
         assertTrue(validDraft().copy(price = "abc").validate(today).containsKey(FormKeys.PRICE))
@@ -205,7 +206,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `sending a quote moves a new enquiry to quote sent and can be revised`() {
+    fun `sending a quote moves a new enquiry to quote sent and can be revised`() = runBlocking<Unit> {
         val repo = enquiryRepo()
         val enquiry = repo.allEnquiries.value.first { it.partnerId == partner.id && it.status == EnquiryStatus.NEW }
 
@@ -220,7 +221,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `withdrawing returns the enquiry to new and a second withdraw is rejected`() {
+    fun `withdrawing returns the enquiry to new and a second withdraw is rejected`() = runBlocking<Unit> {
         val repo = enquiryRepo()
         val sent = repo.allEnquiries.value.first { it.partnerId == partner.id && it.status == EnquiryStatus.QUOTE_SENT }
 
@@ -231,7 +232,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `declined and accepted enquiries cannot be quoted again`() {
+    fun `declined and accepted enquiries cannot be quoted again`() = runBlocking<Unit> {
         val repo = enquiryRepo()
         val enquiry = repo.allEnquiries.value.first { it.partnerId == partner.id && it.status == EnquiryStatus.NEW }
 
@@ -245,7 +246,7 @@ class PartnerWorkflowTest {
     }
 
     @Test
-    fun `enquiry actions are refused for signed out users and other partners`() {
+    fun `enquiry actions are refused for signed out users and other partners`() = runBlocking<Unit> {
         val repo = enquiryRepo()
         val quote = validDraft().toQuote(today)
         assertEquals(EnquiryActionResult.NOT_AVAILABLE, repo.sendQuote(null, "enq-2001", quote))

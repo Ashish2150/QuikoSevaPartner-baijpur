@@ -1,7 +1,6 @@
 package com.quikoseva.quikosevapartner.data
 
 import android.util.Log
-import com.quikoseva.quikosevapartner.data.mock.PartnerMockData
 import com.quikoseva.quikosevapartner.domain.EnquiryActionResult
 import com.quikoseva.quikosevapartner.domain.EnquiryStatus
 import com.quikoseva.quikosevapartner.domain.PartnerEnquiry
@@ -9,15 +8,10 @@ import com.quikoseva.quikosevapartner.domain.PartnerEnquiryAccessPolicy
 import com.quikoseva.quikosevapartner.domain.PartnerPrincipal
 import com.quikoseva.quikosevapartner.domain.PartnerRole
 import com.quikoseva.quikosevapartner.domain.SentQuote
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
-import javax.inject.Singleton
 
 /** Customer quotation requests addressed to the signed-in partner, and the partner's replies to them. */
 interface PartnerEnquiryRepository {
@@ -76,13 +70,4 @@ class InMemoryPartnerEnquiryRepository(
     private companion object {
         const val TAG = "PartnerEnquiries"
     }
-}
-
-@Module
-@InstallIn(SingletonComponent::class)
-object PartnerEnquiryModule {
-    @Provides
-    @Singleton
-    fun providePartnerEnquiryRepository(): PartnerEnquiryRepository =
-        InMemoryPartnerEnquiryRepository(PartnerMockData.enquiries())
 }

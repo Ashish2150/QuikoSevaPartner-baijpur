@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +55,7 @@ import com.quikoseva.quikosevapartner.ui.components.FormSection
 import com.quikoseva.quikosevapartner.ui.components.LocalSnackbar
 import com.quikoseva.quikosevapartner.ui.theme.Spacing
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Profile tab: account, global service area, customer blocking, appearance and sign-out. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,12 +65,14 @@ fun ProfileScreen(
     settings: PartnerSettings,
     themeMode: PartnerThemeMode,
     onThemeModeChange: (PartnerThemeMode) -> Unit,
-    onSaveServiceArea: (label: String, radiusKm: Int) -> Unit,
-    onBlockEmail: (String) -> BlockResult,
-    onUnblockEmail: (String) -> Unit,
+    onSaveServiceArea: suspend (label: String, radiusKm: Int) -> Boolean,
+    onBlockEmail: suspend (String) -> BlockResult,
+    onUnblockEmail: suspend (String) -> Boolean,
+    onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
     var confirmSignOut by remember { mutableStateOf(false) }
 
     AppScreen(topBar = { AppTopBar(title = "Profile") }) { padding ->
@@ -84,8 +89,9 @@ fun ProfileScreen(
             ServiceAreaSection(
                 settings = settings,
                 onSave = { label, radius ->
-                    onSaveServiceArea(label, radius)
-                    snackbar.show("Service area updated for all services.")
+                    scope.launch {
+                        if (onSaveServiceArea(label, radius)) snackbar.show("Service area updated for all services.")
+                    }
                 },
             )
 
@@ -96,13 +102,14 @@ fun ProfileScreen(
                     when (result) {
                         BlockResult.BLOCKED -> snackbar.show("${email.trim().lowercase()} can no longer book your services.")
                         BlockResult.ALREADY_BLOCKED -> snackbar.show("This email is already blocked.")
-                        BlockResult.INVALID -> Unit
+                        BlockResult.INVALID, BlockResult.FAILED -> Unit // the reason (if any) was already shown
                     }
                     result
                 },
                 onUnblock = { email ->
-                    onUnblockEmail(email)
-                    snackbar.show("$email can book your services again.")
+                    scope.launch {
+                        if (onUnblockEmail(email)) snackbar.show("$email can book your services again.")
+                    }
                 },
             )
 
@@ -114,6 +121,13 @@ fun ProfileScreen(
                     onSelect = onThemeModeChange,
                 )
             }
+
+            AppOutlinedButton(
+                text = "Notifications",
+                onClick = onOpenNotifications,
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Notifications,
+            )
 
             AppOutlinedButton(
                 text = "Sign out",
@@ -222,23 +236,31 @@ private fun ServiceAreaSection(settings: PartnerSettings, onSave: (String, Int) 
 @Composable
 private fun BlockedEmailsSection(
     blocked: List<String>,
-    onBlock: (String) -> BlockResult,
+    onBlock: suspend (String) -> BlockResult,
     onUnblock: (String) -> Unit,
 ) {
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun submit() {
+        if (submitting) return
         if (email.isBlank()) {
             error = "Enter an email address to block."
             return
         }
-        when (onBlock(email)) {
-            BlockResult.BLOCKED, BlockResult.ALREADY_BLOCKED -> {
-                email = ""
-                error = null
+        submitting = true
+        scope.launch {
+            when (onBlock(email)) {
+                BlockResult.BLOCKED, BlockResult.ALREADY_BLOCKED -> {
+                    email = ""
+                    error = null
+                }
+                BlockResult.INVALID -> error = "Enter a valid email address."
+                BlockResult.FAILED -> Unit // keep the text so the partner can retry
             }
-            BlockResult.INVALID -> error = "Enter a valid email address."
+            submitting = false
         }
     }
 

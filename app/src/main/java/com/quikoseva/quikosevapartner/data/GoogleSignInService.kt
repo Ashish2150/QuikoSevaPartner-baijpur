@@ -1,24 +1,20 @@
 package com.quikoseva.quikosevapartner.data
 
 import com.quikoseva.quikosevapartner.domain.PartnerAccount
-import dagger.Binds
-import dagger.Module
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Boundary to the Google sign-in provider. The current binding is [DummyGoogleSignInService]; replace it with an
- * implementation backed by Credential Manager / Google Identity Services and nothing else in the app changes.
+ * Boundary to the sign-in provider. The app is bound to `RemoteGoogleSignInService` (Google, then the QuikoSeva
+ * backend); [DummyGoogleSignInService] is a stand-in kept for tests and previews only.
  */
 interface GoogleSignInService {
     suspend fun signIn(): Result<PartnerAccount>
     suspend fun signOut()
 }
 
-/** Stand-in for Google sign-in: always succeeds with a fixed account after a short delay. */
+/** Stand-in for Google sign-in (tests only; never bound in the app): always succeeds with a fixed account. */
 @Singleton
 class DummyGoogleSignInService @Inject constructor() : GoogleSignInService {
     override suspend fun signIn(): Result<PartnerAccount> {
@@ -38,12 +34,4 @@ class DummyGoogleSignInService @Inject constructor() : GoogleSignInService {
         const val DUMMY_ACCOUNT_ID = "partner-google-dummy"
         private const val SIMULATED_LATENCY_MS = 900L
     }
-}
-
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class AuthModule {
-    @Binds
-    @Singleton
-    abstract fun bindGoogleSignInService(service: DummyGoogleSignInService): GoogleSignInService
 }

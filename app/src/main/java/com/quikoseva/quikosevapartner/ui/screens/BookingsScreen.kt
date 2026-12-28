@@ -91,7 +91,7 @@ fun BookingsScreen(
     bookings: List<PartnerBooking>,
     loading: Boolean,
     onOpenBooking: (String) -> Unit,
-    onStatusChange: (bookingId: String, status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
+    onStatusChange: suspend (bookingId: String, status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
 ) {
     var tab by rememberSaveable { mutableStateOf(BookingTab.REQUESTS) }
     var kind by rememberSaveable { mutableStateOf<BookingKind?>(null) }
@@ -244,7 +244,7 @@ fun BookingDetailScreen(
     booking: PartnerBooking?,
     loading: Boolean,
     isCustomerBlocked: Boolean,
-    onStatusChange: (status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
+    onStatusChange: suspend (status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
     onBack: () -> Unit,
 ) {
     val snackbar = LocalSnackbar.current

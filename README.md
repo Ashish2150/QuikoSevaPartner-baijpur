@@ -1,14 +1,39 @@
-# QuikoSeva Partner prototype
+# QuikoSeva Partner (Android)
 
-This is a standalone Android application for previewing a partner-facing free-home-visit workflow.
-It currently runs in **demo-only mode**:
+The service-provider app. It talks to the QuikoSeva backend (`../QuikoSevaBackend`); production code is bound to the backend; the in-memory repositories and `PartnerMockData` fixtures are used by unit tests only.
+Kotlin, Jetpack Compose, Hilt, Retrofit/OkHttp + kotlinx.serialization, Firebase Auth/FCM, DataStore + Android Keystore.
 
-- The demo entry is not authentication and does not create a session.
-- Booking and profile data are synthetic local fixtures, not customer-app or server data.
-- The inbox filters fixtures by demo partner ID; this is UI behavior only, not a security boundary.
-- The inbox contains examples for the 10 statuses used for free home visits; `Refunded` is intentionally omitted because these visits are free. Demo status buttons follow the applicable customer-app transition graph; changes are in-memory fixtures only and are not sent to a server.
-- No customer contact, payment, or notification action is connected.
-- The UI shows free home visits only and never collects payment.
-- Appearance (System, Light, Dark) is stored locally in DataStore. Exiting the demo clears its in-memory identity.
+## What it does
 
-The customer project currently exposes a mocked Google sign-in without partner-role claims, customer-owned booking models, and no partner assignment or mutation API. Demo statuses mirror the applicable customer-app `BookingStatus` values and `BookingRules` transitions; the refund status and refund transitions are excluded for free home visits. This duplicate model exists for this isolated prototype and must be replaced by shared/server-authoritative rules for production. Its documented notification helper has no FCM delivery integration. Production partner workflows must wait for a backend contract that defines partner authentication/authorization, assigned-booking reads and privacy-filtered details, supported actions and transitions, profile/session behavior, and push delivery. Replace the fixture repository with that authorized contract before enabling real partner access; do not treat local filtering as authorization.
+* **Sign-in:** Google (Credential Manager → Firebase → `POST /auth/partner/google`). Only e-mails an administrator added
+  to the allow-list can sign in; others see "not authorised".
+* **Bookings:** requests offered to this partner, accept/reject (the server decides who wins), status updates
+  (`on the way → arrived → in progress → completed`), history. The customer's phone/full address appear only once the
+  partner has accepted.
+* **Services/Categories/Availability/Profile:** managed through `/partner/*` endpoints; images are uploaded to the backend.
+* **Push:** FCM token registered after sign-in and on rotation; notification taps open the booking; the list refreshes
+  when a push arrives or the app resumes.
+* **Notifications:** Profile → Notifications shows the server-stored history with read/unread.
+* Session handling: encrypted token storage, silent refresh, sign-out on a revoked session, clear offline/error states.
+
+Not included: partner support/issue reporting screen, start-OTP flow, quotation enquiries (the Enquiries tab is empty
+until a backend exists for it). See `../docs/STATUS.md`.
+
+## Build and test
+
+```bash
+./gradlew :app:testDebugUnitTest        # 79 tests (JVM; MockWebServer for the network layer)
+./gradlew :app:assembleDebug            # debug APK; talks to http://10.0.2.2:4000/api/v1/ by default
+./gradlew :app:assembleRelease          # R8-minified, HTTPS-only, unsigned
+```
+
+Configuration (Gradle properties, never committed secrets):
+
+| Property | Default | Meaning |
+|---|---|---|
+| `QUIKOSEVA_API_BASE_URL` | `http://10.0.2.2:4000/api/v1/` | Debug base URL (use `http://<LAN-IP>:4000/api/v1/` on a real device) |
+| `QUIKOSEVA_PROD_API_BASE_URL` | `https://api.quikoseva.in/api/v1/` | Release base URL |
+| `QUIKOSEVA_WEB_CLIENT_ID` | empty | OAuth *Web* client id from Firebase (needed for Google sign-in) |
+
+`app/google-services.json` is the Firebase client config for package `com.quikoseva.quikosevapartner`. Google sign-in
+needs your SHA-1 registered in Firebase first: see `../docs/FIREBASE.md`.

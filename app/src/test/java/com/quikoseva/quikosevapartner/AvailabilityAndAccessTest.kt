@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner
 
 import com.quikoseva.quikosevapartner.data.InMemoryPartnerSettingsRepository
+import kotlinx.coroutines.runBlocking
 import com.quikoseva.quikosevapartner.domain.AvailabilityRules
 import com.quikoseva.quikosevapartner.domain.BlockResult
 import com.quikoseva.quikosevapartner.domain.BookingModel
@@ -45,19 +46,19 @@ class AvailabilityAndAccessTest {
     ).toService("s1")
 
     @Test
-    fun `default schedule works Monday to Saturday`() {
+    fun `default schedule works Monday to Saturday`() = runBlocking<Unit> {
         assertTrue(AvailabilityRules.isWorkingDay(monday, schedule))
         assertFalse(AvailabilityRules.isWorkingDay(sunday, schedule))
     }
 
     @Test
-    fun `non working day is not bookable`() {
+    fun `non working day is not bookable`() = runBlocking<Unit> {
         assertFalse(AvailabilityRules.isDateBookable(service(), sunday, schedule, emptyList(), now))
         assertTrue(AvailabilityRules.availableSlots(service(), sunday, schedule, emptyList(), now).isEmpty())
     }
 
     @Test
-    fun `whole day block removes the date`() {
+    fun `whole day block removes the date`() = runBlocking<Unit> {
         val entries = listOf(UnavailableEntry("u1", monday))
 
         assertFalse(AvailabilityRules.isDateBookable(service(), monday, schedule, entries, now))
@@ -65,7 +66,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `blocked slot is not offered but the rest are`() {
+    fun `blocked slot is not offered but the rest are`() = runBlocking<Unit> {
         val entries = listOf(UnavailableEntry("u1", monday, setOf("10:00 AM")))
         val slots = AvailabilityRules.availableSlots(service(), monday, schedule, entries, now)
 
@@ -75,7 +76,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `slots are limited to both the service and the partner hours`() {
+    fun `slots are limited to both the service and the partner hours`() = runBlocking<Unit> {
         val limited = WorkingSchedule(slots = setOf("09:00 AM", "10:00 AM", "11:00 AM"))
         val svc = service(slots = setOf("10:00 AM", "11:00 AM", "03:00 PM"))
 
@@ -83,7 +84,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `date with every service slot blocked is not bookable`() {
+    fun `date with every service slot blocked is not bookable`() = runBlocking<Unit> {
         val svc = service(slots = setOf("10:00 AM"))
         val entries = listOf(UnavailableEntry("u1", monday, setOf("10:00 AM")))
 
@@ -91,7 +92,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `past dates and started slots today cannot be selected`() {
+    fun `past dates and started slots today cannot be selected`() = runBlocking<Unit> {
         val today = now.toLocalDate()
         val yesterday = today.minusDays(1)
         val todaySlots = AvailabilityRules.availableSlots(service(), today, WorkingSchedule(DayOfWeek.entries.toSet()), emptyList(), now)
@@ -103,7 +104,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `day based models are bookable without slots`() {
+    fun `day based models are bookable without slots`() = runBlocking<Unit> {
         val rental = service(model = BookingModel.RENTAL, slots = emptySet())
 
         assertTrue(AvailabilityRules.isDateBookable(rental, monday, schedule, emptyList(), now))
@@ -111,12 +112,12 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `inactive service is never bookable`() {
+    fun `inactive service is never bookable`() = runBlocking<Unit> {
         assertFalse(AvailabilityRules.isDateBookable(service(active = false), monday, schedule, emptyList(), now))
     }
 
     @Test
-    fun `unavailable entries for the same date merge`() {
+    fun `unavailable entries for the same date merge`() = runBlocking<Unit> {
         val repository = InMemoryPartnerSettingsRepository()
         repository.addUnavailable(monday, setOf("10:00 AM"))
         repository.addUnavailable(monday, setOf("11:00 AM"))
@@ -135,7 +136,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `unavailable dates are kept in date order`() {
+    fun `unavailable dates are kept in date order`() = runBlocking<Unit> {
         val repository = InMemoryPartnerSettingsRepository()
         repository.addUnavailable(sunday, emptySet())
         repository.addUnavailable(monday, emptySet())
@@ -144,7 +145,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `email validation and normalisation`() {
+    fun `email validation and normalisation`() = runBlocking<Unit> {
         assertTrue(EmailRules.isValid("  Person@Example.com "))
         assertEquals("person@example.com", EmailRules.normalize("  Person@Example.com "))
         assertFalse(EmailRules.isValid(""))
@@ -154,7 +155,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `blocking an email is case insensitive and rejects invalid or duplicate values`() {
+    fun `blocking an email is case insensitive and rejects invalid or duplicate values`() = runBlocking<Unit> {
         val repository = InMemoryPartnerSettingsRepository()
 
         assertEquals(BlockResult.BLOCKED, repository.blockEmail(" Bad@Example.com "))
@@ -167,7 +168,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `blocked customers cannot book but others and signed out lookups can`() {
+    fun `blocked customers cannot book but others and signed out lookups can`() = runBlocking<Unit> {
         val settings = PartnerSettings(blockedEmails = setOf("bad@example.com"))
 
         assertTrue(CustomerAccessPolicy.isBlocked("BAD@example.com", settings))
@@ -178,7 +179,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `service radius is a single global value clamped to its range`() {
+    fun `service radius is a single global value clamped to its range`() = runBlocking<Unit> {
         val repository = InMemoryPartnerSettingsRepository()
 
         assertEquals(ServiceRadius.DEFAULT, repository.settings.value.serviceRadiusKm)
@@ -195,7 +196,7 @@ class AvailabilityAndAccessTest {
     }
 
     @Test
-    fun `time slot groups cover every slot`() {
+    fun `time slot groups cover every slot`() = runBlocking<Unit> {
         assertEquals(TimeSlots.all, TimeSlots.groups.flatMap { it.second })
         assertEquals(13, TimeSlots.hour24("01:00 PM"))
         assertEquals(12, TimeSlots.hour24("12:00 PM"))
