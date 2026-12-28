@@ -27,25 +27,3 @@ object BookingListFilter {
 
     fun count(bookings: List<PartnerBooking>, tab: BookingTab): Int = bookings.count { tab.matches(it.status) }
 }
-
-/** Groups enquiries for the Enquiries tab. */
-enum class EnquiryTab(val label: String) {
-    NEW("New"),
-    QUOTED("Quoted"),
-    CLOSED("Closed");
-
-    fun matches(status: EnquiryStatus): Boolean = when (this) {
-        NEW -> status == EnquiryStatus.NEW
-        QUOTED -> status == EnquiryStatus.QUOTE_SENT
-        CLOSED -> status == EnquiryStatus.ACCEPTED || status == EnquiryStatus.DECLINED || status == EnquiryStatus.CLOSED
-    }
-
-    fun sort(enquiries: List<PartnerEnquiry>): List<PartnerEnquiry> = enquiries.sortedByDescending { it.createdAt }
-}
-
-object EnquiryListFilter {
-    fun apply(enquiries: List<PartnerEnquiry>, tab: EnquiryTab): List<PartnerEnquiry> =
-        tab.sort(enquiries.filter { tab.matches(it.status) })
-
-    fun count(enquiries: List<PartnerEnquiry>, tab: EnquiryTab): Int = enquiries.count { tab.matches(it.status) }
-}
