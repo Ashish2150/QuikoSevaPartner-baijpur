@@ -262,7 +262,7 @@ private fun CategoryList(
 
 @Composable
 private fun CategoryCard(category: ServiceCategory, serviceCount: Int, onEdit: () -> Unit, onDelete: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth(), onClick = onEdit, contentPadding = PaddingValues(12.dp)) {
+    AppCard(Modifier.fillMaxWidth(), onClick = if (category.canManage) onEdit else null, contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppImage(category.imageUri, category.name, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -283,8 +283,13 @@ private fun CategoryCard(category: ServiceCategory, serviceCount: Int, onEdit: (
                     )
                 }
             }
-            AppIconButton(Icons.Rounded.Edit, "Edit ${category.name}", onEdit)
-            AppIconButton(Icons.Rounded.Delete, "Delete ${category.name}", onDelete, tint = MaterialTheme.colorScheme.error)
+            if (category.canManage) {
+                AppIconButton(Icons.Rounded.Edit, "Edit ${category.name}", onEdit)
+                AppIconButton(Icons.Rounded.Delete, "Delete ${category.name}", onDelete, tint = MaterialTheme.colorScheme.error)
+            } else {
+                Text("Managed by\nQuikoSeva", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
