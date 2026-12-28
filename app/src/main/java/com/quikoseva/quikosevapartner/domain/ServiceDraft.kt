@@ -98,8 +98,8 @@ data class PackageDraft(
         val errors = linkedMapOf<String, String>()
         if (name.trim().length < 2) errors[FormKeys.NAME] = "Enter the package name."
         val amount = price.trim().toLongOrNull()
-        if (amount == null || amount <= 0 || amount > CatalogLimits.MAX_PRICE) {
-            errors[FormKeys.PRICE] = "Enter a price greater than zero."
+        if (amount == null || amount < 0 || amount > CatalogLimits.MAX_PRICE) {
+            errors[FormKeys.PRICE] = "Enter a valid price of zero or more."
         }
         return errors
     }
@@ -159,8 +159,8 @@ data class ServiceDraft(
         }
         if (images.isEmpty()) errors[FormKeys.IMAGES] = "Add at least one service image."
         val price = startingPrice.trim().toLongOrNull()
-        if (price == null || price <= 0 || price > CatalogLimits.MAX_PRICE) {
-            errors[FormKeys.PRICE] = "Enter a price greater than zero."
+        if (price == null || price < 0 || price > CatalogLimits.MAX_PRICE) {
+            errors[FormKeys.PRICE] = "Enter a valid price of zero or more."
         }
         if (priceUnit.trim().isEmpty()) errors[FormKeys.PRICE_UNIT] = "Enter what the price is for, such as visit or hour."
         validateCharge(visitingCharge, FormKeys.VISITING_CHARGE, errors)
