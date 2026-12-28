@@ -28,13 +28,10 @@ object FormKeys {
     const val VISITING_CHARGE = "visitingCharge"
     const val TRAVEL_CHARGE = "travelCharge"
     const val MATERIAL_CHARGE = "materialCharge"
-    const val DURATION = "duration"
     const val EXPERIENCE = "experience"
     const val PACKAGES = "packages"
     const val SLOTS = "slots"
     const val SHORT_NAME = "shortName"
-    const val VALID_UNTIL = "validUntil"
-    const val INCLUDED = "included"
 
     /** A problem with the whole form (for example the server was unreachable); the reason is shown as a message. */
     const val FORM = "form"
