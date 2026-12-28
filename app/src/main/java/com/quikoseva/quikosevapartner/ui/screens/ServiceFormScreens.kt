@@ -118,6 +118,15 @@ fun CategoryFormScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.screenH),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            Text(
+                when (category?.status) {
+                    "active" -> "Saving changes hides this category and its services until an admin approves them again."
+                    "disabled" -> "This category will stay disabled after saving."
+                    else -> "An admin must approve this category before customers can see it."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             FormSection(
                 title = "Category image",
                 hint = "Shown to customers on the category list.",
