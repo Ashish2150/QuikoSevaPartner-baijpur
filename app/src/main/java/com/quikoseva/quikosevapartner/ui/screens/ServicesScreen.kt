@@ -1,5 +1,8 @@
 package com.quikoseva.quikosevapartner.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,21 +76,42 @@ fun ServicesScreen(
     onDeleteCategory: suspend (String) -> CategoryDeleteResult,
 ) {
     var tab by rememberSaveable { mutableStateOf(ServicesTab.SERVICES) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = selectedId?.let { state.category(it) }
+    val categoryListState = rememberLazyListState()
     var visibilityTarget by remember { mutableStateOf<ServiceCategory?>(null) }
+    var pauseOnly by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<ServiceCategory?>(null) }
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
 
+    val closeDetails: () -> Unit = { if (!busy) selectedId = null }
+    BackHandler(enabled = selected != null, onBack = closeDetails)
+
     AppScreen(
         topBar = {
-            AppTopBar(
+            if (selected != null) {
+                AppTopBar("Category details", onBack = closeDetails)
+            } else AppTopBar(
                 title = "Services",
                 subtitle = "${state.services.size} services · ${state.categories.size} categories",
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        if (selected != null) {
+            CategoryDetails(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                category = selected,
+                services = state.servicesIn(selected.id),
+                busy = busy,
+                onOpenService = onOpenService,
+                onEdit = { onEditCategory(selected.id) },
+                onVisibility = { pauseOnly = false; visibilityTarget = selected },
+                onPause = { pauseOnly = true; visibilityTarget = selected },
+                onDelete = { categoryToDelete = selected },
+            )
+        } else Column(Modifier.fillMaxSize().padding(padding)) {
             PrimaryTabRow(
                 selectedTabIndex = tab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
@@ -108,29 +132,27 @@ fun ServicesScreen(
                 ServicesTab.CATEGORIES -> CategoryList(
                     state = state,
                     onAdd = onAddCategory,
-                    onEdit = onEditCategory,
-                    busy = busy,
-                    onVisibility = { visibilityTarget = it },
-                    onDelete = { categoryToDelete = it },
+                    listState = categoryListState,
+                    onOpen = { selectedId = it },
                 )
             }
         }
     }
 
     visibilityTarget?.let { category ->
-        val shared = !category.canManage
+        val personal = pauseOnly
         val enable = category.status == "disabled"
         val action = when {
-            shared -> "Pause my services"
+            personal -> "Pause my services"
             enable -> "Enable"
             else -> "Disable"
         }
         AppConfirmationDialog(
             title = "$action?",
             message = when {
-                shared -> "Pause all your active services in ${category.name}? Other partners are unaffected. You can enable each service again from Services."
+                personal -> "Pause all your active services in ${category.name}? Other partners are unaffected. You can enable each service again from Services."
                 enable -> "Submit ${category.name} for approval? It will become visible after admin approval."
-                else -> "Hide ${category.name} and its services from customers? Existing bookings will stay in place. Enabling it again requires admin approval."
+                else -> "Hide ${category.name} and all partners’ services in it from customers? Existing bookings will stay in place. Enabling it again requires admin approval."
             },
             confirmLabel = action,
             onConfirm = {
@@ -139,9 +161,9 @@ fun ServicesScreen(
                     busy = true
                     scope.launch {
                         try {
-                            val success = if (shared) onPauseServices(category.id) else onSetCategoryActive(category.id, enable)
+                            val success = if (personal) onPauseServices(category.id) else onSetCategoryActive(category.id, enable)
                             if (success) snackbar.show(when {
-                                shared -> "Your services are paused."
+                                personal -> "Your services are paused."
                                 enable -> "Category submitted for approval."
                                 else -> "Category disabled."
                             })
@@ -158,7 +180,7 @@ fun ServicesScreen(
     categoryToDelete?.let { category ->
         AppConfirmationDialog(
             title = "Delete category?",
-            message = "\"${category.name}\" will be removed. Categories that still have services cannot be deleted.",
+            message = "\"${category.name}\" will be removed for all partners. Deletion is blocked if any partner has services in this category.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {
@@ -167,10 +189,16 @@ fun ServicesScreen(
                     busy = true
                     val result = try { onDeleteCategory(category.id) } finally { busy = false }
                     when (result) {
-                        CategoryDeleteResult.DELETED -> snackbar.show("Category deleted.")
+                        CategoryDeleteResult.DELETED -> {
+                            selectedId = null
+                            snackbar.show("Category deleted.")
+                        }
                         CategoryDeleteResult.HAS_SERVICES ->
-                            snackbar.show("Move or delete this category's services first.")
-                        CategoryDeleteResult.NOT_FOUND -> snackbar.show("This category no longer exists.")
+                            snackbar.show("This category still has services. All partners must move or remove them first.")
+                        CategoryDeleteResult.NOT_FOUND -> {
+                            selectedId = null
+                            snackbar.show("This category no longer exists.")
+                        }
                         CategoryDeleteResult.FAILED -> Unit // the reason was already shown
                     }
                 }
@@ -272,12 +300,11 @@ private fun ServiceCard(service: PartnerService, categoryName: String, onClick: 
 private fun CategoryList(
     state: PartnerUiState,
     onAdd: () -> Unit,
-    onEdit: (String) -> Unit,
-    busy: Boolean,
-    onVisibility: (ServiceCategory) -> Unit,
-    onDelete: (ServiceCategory) -> Unit,
+    listState: LazyListState,
+    onOpen: (String) -> Unit,
 ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Spacing.screenH, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -298,10 +325,7 @@ private fun CategoryList(
                 CategoryCard(
                     category = category,
                     services = state.servicesIn(category.id),
-                    busy = busy,
-                    onVisibility = { onVisibility(category) },
-                    onEdit = { onEdit(category.id) },
-                    onDelete = { onDelete(category) },
+                    onOpen = { onOpen(category.id) },
                 )
             }
         }
@@ -312,18 +336,14 @@ private fun CategoryList(
 private fun CategoryCard(
     category: ServiceCategory,
     services: List<PartnerService>,
-    busy: Boolean,
-    onVisibility: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onOpen: (() -> Unit)? = null,
 ) {
     val serviceCount = services.size
-    val activeCount = services.count { it.active }
-    AppCard(Modifier.fillMaxWidth(), onClick = if (category.canManage && !busy) onEdit else null, contentPadding = PaddingValues(12.dp)) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppImage(category.imageUri, category.name, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(category.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(category.name, style = MaterialTheme.typography.titleMedium, maxLines = if (onOpen == null) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(22.dp)) {
                         Box(contentAlignment = Alignment.Center) {
@@ -341,25 +361,70 @@ private fun CategoryCard(
                 }
             }
             val label = when {
-                !category.canManage -> "Shared"
                 category.status == "active" -> "Active"
                 category.status == "disabled" -> "Disabled"
                 else -> "Pending"
             }
             AppStatusBadge(label, if (label == "Active") BadgeTone.Success else BadgeTone.Neutral)
         }
+        if (onOpen != null) {
+            Text("View details", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        } else if (category.description.isNotBlank()) {
+            Text(category.description, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun CategoryDetails(
+    modifier: Modifier,
+    category: ServiceCategory,
+    services: List<PartnerService>,
+    busy: Boolean,
+    onOpenService: (String) -> Unit,
+    onEdit: () -> Unit,
+    onVisibility: () -> Unit,
+    onPause: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val activeCount = services.count { it.active }
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = Spacing.screenH, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { CategoryCard(category, services) }
         if (category.canManage) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppTextButton("Edit", onEdit, enabled = !busy)
-                AppTextButton(if (category.status == "disabled") "Enable" else "Disable", onVisibility, enabled = !busy)
-                AppTextButton("Delete", onDelete, enabled = !busy, color = MaterialTheme.colorScheme.error)
+            item {
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Text("Manage category", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Changes apply to all partners. Editing an active category hides it until an admin approves it again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AppTextButton("Edit category", onEdit, enabled = !busy)
+                    AppTextButton(
+                        if (category.status == "disabled") "Submit for approval" else "Disable category",
+                        onVisibility, enabled = !busy,
+                    )
+                    AppTextButton("Delete category", onDelete, enabled = !busy, color = MaterialTheme.colorScheme.error)
+                }
             }
-        } else if (serviceCount > 0) {
-            AppTextButton(
-                if (activeCount == 0) "My services are paused" else "Pause my services ($activeCount)",
-                onVisibility,
-                enabled = !busy && activeCount > 0,
-            )
+        }
+        item {
+            Text("My services (${services.size})", style = MaterialTheme.typography.titleMedium)
+            if (services.isEmpty()) {
+                Text("You have no services in this category.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                AppTextButton(
+                    if (activeCount == 0) "My services are paused" else "Pause my services ($activeCount)",
+                    onPause, enabled = !busy && activeCount > 0,
+                )
+            }
+        }
+        items(services, key = PartnerService::id) { service ->
+            ServiceCard(service, category.name, onClick = { if (!busy) onOpenService(service.id) })
         }
     }
 }
