@@ -143,7 +143,7 @@ import kotlinx.serialization.json.JsonElement
     val serviceRadiusKm: Int = 10,
     val blockedEmails: List<String> = emptyList(),
 )
-@Serializable data class AreaRequest(val label: String, val radiusKm: Int)
+@Serializable data class AreaRequest(val label: String, val radiusKm: Int, val latitude: Double? = null, val longitude: Double? = null)
 @Serializable data class BlockRequest(val email: String)
 
 // ---- notifications ----------------------------------------------------------------------------
