@@ -71,6 +71,24 @@ class RemotePartnerCatalogRepository @Inject constructor(
         }
     }
 
+    override suspend fun setCategoryActive(id: String, active: Boolean) {
+        refreshLock.withLock {
+            val gen = generation
+            val saved = request { api.setCategoryActive(id, ActiveRequest(active)) }.toDomain()
+            if (gen == generation) mutableCategories.update { list -> list.map { if (it.id == id) saved else it } }
+        }
+    }
+
+    override suspend fun pauseCategoryServices(id: String) {
+        refreshLock.withLock {
+            val gen = generation
+            request { api.pauseCategoryServices(id) }
+            if (gen == generation) mutableServices.update { list ->
+                list.map { if (it.categoryId == id) it.copy(active = false) else it }
+            }
+        }
+    }
+
     override suspend fun deleteCategory(id: String): CategoryDeleteResult {
         if (category(id) == null) return CategoryDeleteResult.NOT_FOUND
         try {
