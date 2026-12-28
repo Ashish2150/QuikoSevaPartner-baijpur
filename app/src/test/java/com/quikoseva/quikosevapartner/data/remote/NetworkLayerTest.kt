@@ -9,6 +9,7 @@ import com.quikoseva.quikosevapartner.core.network.SessionEvents
 import com.quikoseva.quikosevapartner.core.network.TokenAuthenticator
 import com.quikoseva.quikosevapartner.core.security.SessionTokens
 import com.quikoseva.quikosevapartner.core.security.Tokens
+import com.quikoseva.quikosevapartner.data.remote.dto.GoogleLoginRequest
 import com.quikoseva.quikosevapartner.data.remote.dto.LogoutRequest
 import com.quikoseva.quikosevapartner.data.remote.dto.RefreshRequest
 import com.quikoseva.quikosevapartner.data.remote.dto.RejectRequest
@@ -71,6 +72,21 @@ class NetworkLayerTest {
 
     private val tokenJson = """{"accessToken":"access-2","refreshToken":"refresh-2","expiresInSeconds":900}"""
     private val emptyPage = """{"items":[],"page":0,"pageSize":100,"total":0,"hasMore":false}"""
+
+    @Test fun `partner Google login sends Firebase token without a stale bearer`() = runBlocking<Unit> {
+        server.enqueue(json(200, """{"accessToken":"new","refreshToken":"next","expiresInSeconds":900,"user":{"id":"p1","role":"partner"}}"""))
+        val auth = api.googleLogin(GoogleLoginRequest("firebase-test-token", "Test phone", "android"))
+        val request = server.takeRequest(2, TimeUnit.SECONDS)!!
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/auth/partner/google", request.path)
+        assertNull(request.getHeader("Authorization"))
+        assertEquals(
+            ApiJson.parseToJsonElement("""{"idToken":"firebase-test-token","deviceName":"Test phone","platform":"android"}"""),
+            ApiJson.parseToJsonElement(request.body.readUtf8())
+        )
+        assertEquals("partner", auth.user.role)
+        assertEquals("new", auth.accessToken)
+    }
 
     @Test fun `bearer token is added to normal calls`() = runBlocking<Unit> {
         server.enqueue(json(200, emptyPage))
