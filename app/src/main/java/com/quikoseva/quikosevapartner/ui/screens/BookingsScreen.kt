@@ -335,8 +335,13 @@ fun BookingDetailScreen(
             DetailCard("Schedule") {
                 InfoLine(Icons.Rounded.CalendarMonth, "${DateFormats.full(booking.visitDate)} · ${booking.timeWindow}")
             }
-            DetailCard("Service address") {
-                InfoLine(Icons.Rounded.LocationOn, booking.address)
+            val fullAddressAvailable = booking.status.isActive || booking.status == BookingStatus.COMPLETED
+            DetailCard(if (fullAddressAvailable) "Service address" else "Service area") {
+                InfoLine(Icons.Rounded.LocationOn, booking.address.trim().ifBlank { "Address unavailable" })
+                if (booking.status.isNew) {
+                    Text("Full address shared after you accept this request.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (booking.categoryName.isNotBlank()) {
                     Text(
                         "Category: ${booking.categoryName}",
@@ -344,7 +349,7 @@ fun BookingDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (booking.address.isNotBlank()) {
+                if (fullAddressAvailable && booking.address.isNotBlank()) {
                     AppOutlinedButton(
                         "Get directions",
                         {

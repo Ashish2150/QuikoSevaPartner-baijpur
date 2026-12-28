@@ -348,6 +348,9 @@ class PartnerViewModel @Inject constructor(
         if (categoryId != null && catalog.category(categoryId) == null) {
             return mapOf(FormKeys.NAME to "This category no longer exists.")
         }
+        if (categoryId != null && catalog.category(categoryId)?.canManage != true) {
+            return mapOf(FormKeys.FORM to "Only your pending categories can be edited.")
+        }
         return saveGuarded { catalog.saveCategory(draft.toCategory(categoryId ?: catalog.newId())) }
     }
 

@@ -26,6 +26,7 @@ data class ServiceCategory(
     val iconKey: String,
     val imageUri: String,
     val description: String,
+    val canManage: Boolean = true,
 )
 
 data class ServicePackage(

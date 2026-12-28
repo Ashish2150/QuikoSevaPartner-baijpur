@@ -30,6 +30,8 @@ class PartnerMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: message.data["title"] ?: return
         val body = message.notification?.body ?: message.data["body"].orEmpty()
         val id = (message.data["notificationId"] ?: message.messageId ?: title).hashCode()
-        NotificationHelper.showPush(applicationContext, id, title, body, target)
+        val request = message.notification?.channelId == NotificationHelper.CHANNEL_REQUEST ||
+            (message.data["category"] == "BOOKING" && target.startsWith("booking:") && title == "New visit request")
+        NotificationHelper.showPush(applicationContext, id, title, body, target, request)
     }
 }

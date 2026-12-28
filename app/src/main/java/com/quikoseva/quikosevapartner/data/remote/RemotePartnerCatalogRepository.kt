@@ -61,7 +61,7 @@ class RemotePartnerCatalogRepository @Inject constructor(
     override suspend fun saveCategory(category: ServiceCategory) {
         val image = images.ensureUploaded(category.imageUri)
         val body = category.toRequest(image)
-        val saved = if (this.category(category.id) != null) {
+        val saved = if (!category.id.startsWith("new-")) {
             request { api.updateCategory(category.id, body) }
         } else {
             request { api.createCategory(body) }
