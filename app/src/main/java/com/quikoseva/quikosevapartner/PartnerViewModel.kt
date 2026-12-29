@@ -173,6 +173,10 @@ class PartnerViewModel @Inject constructor(
 
     private val principal get() = principalOf(session.value)
 
+    private var refreshJob: Job? = null
+    private val syncedSections = mutableSetOf<String>()
+    private var lastConnectionWarning: Long? = null
+
     init {
         // The refresh token was rejected by the server: end the local session and ask for a new sign-in.
         viewModelScope.launch { sessionEvents.expired.collect { onSessionExpired() } }
@@ -186,7 +190,7 @@ class PartnerViewModel @Inject constructor(
                     tokens.load() == null -> preferences.setAccount(null)
                     else -> {
                         launch { registrar.register() }
-                        refreshAll()
+                        refreshInBackground()
                     }
                 }
             }
@@ -250,6 +254,10 @@ class PartnerViewModel @Inject constructor(
     }
 
     private fun clearData() {
+        refreshJob?.cancel()
+        refreshJob = null
+        syncedSections.clear()
+        lastConnectionWarning = null
         bookings.clear()
         catalog.clear()
         availability.clear()
@@ -271,7 +279,6 @@ class PartnerViewModel @Inject constructor(
 
     // --- Server data ---------------------------------------------------------------------------
 
-    private var refreshJob: Job? = null
 
     /** Re-reads bookings, catalogue and availability from the server (app start, resume, push, pull). */
     fun refresh() {
@@ -286,18 +293,37 @@ class PartnerViewModel @Inject constructor(
 
     private suspend fun refreshAll() {
         val current = principal ?: return
-        val failures = try {
-            coroutineScope {
-                listOf(
-                    async { runCatching { bookings.refresh(current) } },
-                    async { runCatching { catalog.refresh() } },
-                    async { runCatching { availability.refresh() } },
-                ).map { it.await().exceptionOrNull() }
-            }
+        // Refreshes already retry reads. Keep previously loaded data during a brief partial failure.
+        suspend fun sync(block: suspend () -> Unit): Exception? = try {
+            block()
+            null
         } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            e
         }
-        failures.firstOrNull { it != null }?.let { reportFailure(it) }
+        val results = coroutineScope {
+            val visits = async { sync { bookings.refresh(current) } }
+            val services = async { sync { catalog.refresh() } }
+            val schedule = async { sync { availability.refresh() } }
+            mapOf("bookings" to visits.await(), "services" to services.await(), "schedule" to schedule.await())
+        }
+        if (principal?.id != current.id) return
+        val failed = results.filterValues { it != null }
+        syncedSections.addAll(results.keys - failed.keys)
+        val other = failed.values.filterNotNull().firstOrNull { it !is AppException.NoInternet }
+        when {
+            failed.isEmpty() -> lastConnectionWarning = null
+            other != null -> reportFailure(other)
+            failed.size == results.size || failed.keys.any { it !in syncedSections } -> {
+                val now = System.nanoTime()
+                val previous = lastConnectionWarning
+                if (previous == null || now - previous >= 30_000_000_000L) {
+                    lastConnectionWarning = now
+                    failed.values.firstOrNull()?.let { reportFailure(it) }
+                }
+            }
+        }
         dataLoading.value = false
     }
 
