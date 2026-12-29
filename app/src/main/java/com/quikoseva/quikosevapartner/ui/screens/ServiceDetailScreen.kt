@@ -192,7 +192,7 @@ fun ServiceDetailScreen(
     if (confirmDelete) {
         AppConfirmationDialog(
             title = "Delete service?",
-            message = "\"${service.name}\" will be removed and customers will no longer be able to book it.",
+            message = "\"${service.name}\" will be removed for everyone. Existing bookings will stay in place.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {
