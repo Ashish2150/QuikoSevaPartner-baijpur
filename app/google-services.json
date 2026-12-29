@@ -12,7 +12,28 @@
           "package_name": "com.quikoseva.customer"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "486106289701-iqpulgk67dct2i7ui28b5hlljc3gumph.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quikoseva.customer",
+            "certificate_hash": "8cabe38762072b1a84a9deb9eaa1e94d1122fca4"
+          }
+        },
+        {
+          "client_id": "486106289701-rdbb1r714v68uqcggmdl1eugvk2112aa.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quikoseva.customer",
+            "certificate_hash": "d9fc2d3d72116009711ea1d9999ea61cc802758c"
+          }
+        },
+        {
+          "client_id": "486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyChluYmRWSN_V3QCNbc_YmSJDJKA8YBC9s"
@@ -20,7 +41,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +57,28 @@
           "package_name": "com.quikoseva.quikosevapartner"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "486106289701-f9nnls6uf8k567njfqa4g30sc8kqtr8o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quikoseva.quikosevapartner",
+            "certificate_hash": "e837aa24abdea52cf997c3286d1f6fd1e74560aa"
+          }
+        },
+        {
+          "client_id": "486106289701-tl09c2ta99o6hmko767b41cq33dtj081.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quikoseva.quikosevapartner",
+            "certificate_hash": "d9fc2d3d72116009711ea1d9999ea61cc802758c"
+          }
+        },
+        {
+          "client_id": "486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyChluYmRWSN_V3QCNbc_YmSJDJKA8YBC9s"
@@ -39,7 +86,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
