@@ -13,8 +13,9 @@ require(Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?").matches(developmentApiOrig
     "QUIKOSEVA_API_ORIGIN must be an HTTPS origin without a path"
 }
 
+val playWebClientId = "486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com"
 val webClientId = providers.gradleProperty("QUIKOSEVA_WEB_CLIENT_ID")
-    .orElse("486106289701-f0bq1od6adg788munn3e8p87l42kqhc5.apps.googleusercontent.com")
+    .orElse(playWebClientId)
     .get().trim()
 require(Regex("[0-9]+-[A-Za-z0-9_-]+[.]apps[.]googleusercontent[.]com").matches(webClientId)) {
     "QUIKOSEVA_WEB_CLIENT_ID must be a Google OAuth web client ID"
@@ -30,10 +31,9 @@ android {
 
     defaultConfig {
         applicationId = "com.quikoseva.quikosevapartner"
-        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
+        versionCode = 3
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -41,9 +41,11 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
             buildConfigField("String", "API_BASE_URL", "\"$developmentApiOrigin/api/v1/\"")
         }
         release {
+            buildConfigField("String", "WEB_CLIENT_ID", "\"$playWebClientId\"")
             buildConfigField("String", "API_BASE_URL", "\"https://quikoseva.quiko.cloud/api/v1/\"")
             isMinifyEnabled = false
             proguardFiles(
