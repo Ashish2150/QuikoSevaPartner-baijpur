@@ -2,6 +2,7 @@ package com.quikoseva.quikosevapartner.data.remote
 
 import com.quikoseva.quikosevapartner.core.common.ApiJson
 import com.quikoseva.quikosevapartner.core.common.AppException
+import com.quikoseva.quikosevapartner.core.common.connectionFailure
 import com.quikoseva.quikosevapartner.data.remote.dto.ErrorEnvelope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -56,7 +57,7 @@ fun Throwable.toAppException(): Throwable = when (this) {
             else -> AppException.Server()
         }
     }
-    is IOException -> AppException.NoInternet()
+    is IOException -> connectionFailure()
     else -> AppException.Server()
 }
 
@@ -72,7 +73,12 @@ suspend fun <T> apiCall(retries: Int = 0, block: suspend () -> T): Result<T> {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            val retryable = e is IOException || (e is HttpException && e.code() >= 500)
+            val retryable = when (e) {
+                is javax.net.ssl.SSLException, is java.net.ProtocolException -> false
+                is IOException -> true
+                is HttpException -> e.code() >= 500
+                else -> false
+            }
             if (retryable && attempt < retries) {
                 attempt++
                 delay(300L * attempt)
