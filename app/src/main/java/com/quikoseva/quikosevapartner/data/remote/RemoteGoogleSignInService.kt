@@ -70,7 +70,7 @@ class RemoteGoogleSignInService @Inject constructor(
     }
 
     private fun mapFailure(e: Throwable): Throwable = when (e) {
-        is GetCredentialCancellationException -> AppException.Validation("Sign-in was cancelled.")
+        is GetCredentialCancellationException -> AppException.Validation("Sign-in closed before Google returned an account. Tap again to try another picker.")
         is NoCredentialException -> AppException.Validation("Google could not offer an account. Check Google Play services and your Google account, then try again.")
         is GetCredentialException -> AppException.Validation("Google sign-in is unavailable right now. Please try again.")
         is GoogleIdTokenParsingException -> AppException.Validation("Google sign-in returned an unexpected response.")
@@ -92,6 +92,8 @@ class RemoteGoogleSignInService @Inject constructor(
         }
     }
 
+    private val tryAllAccountsNext = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private suspend fun obtainFirebaseIdToken(): String {
         val activity = currentActivity.activity ?: throw AppException.Validation("Please try again.")
         val webClientId = webClientId()
@@ -101,17 +103,28 @@ class RemoteGoogleSignInService @Inject constructor(
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
             .build()
-        val credential = try {
-            manager.getCredential(activity, request).credential
-        } catch (_: NoCredentialException) {
-            // Try the bottom sheet once only when the provider offered no credential.
+        fun allAccountsRequest(): GetCredentialRequest {
             val option = GetGoogleIdOption.Builder()
                 .setServerClientId(webClientId)
                 .setFilterByAuthorizedAccounts(false)
                 .setAutoSelectEnabled(false)
                 .build()
-            val fallback = GetCredentialRequest.Builder().addCredentialOption(option).build()
-            manager.getCredential(activity, fallback).credential
+            return GetCredentialRequest.Builder().addCredentialOption(option).build()
+        }
+
+        // A cancellation must never reopen a prompt. Switch only on a new user tap.
+        val alternate = tryAllAccountsNext.getAndSet(false)
+        val credential = try {
+            try {
+                val first = if (alternate) allAccountsRequest() else request
+                manager.getCredential(activity, first).credential
+            } catch (_: NoCredentialException) {
+                val other = if (alternate) request else allAccountsRequest()
+                manager.getCredential(activity, other).credential
+            }
+        } catch (cancelled: GetCredentialCancellationException) {
+            tryAllAccountsNext.set(!alternate)
+            throw cancelled
         }
         if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             throw AppException.Validation("Google sign-in returned an unexpected response.")
