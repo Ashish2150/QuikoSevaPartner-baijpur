@@ -95,7 +95,7 @@ class RemotePartnerBookingRepository @Inject constructor(
             }
             throw e.toAppException()
         } catch (e: java.io.IOException) {
-            throw AppException.Server("Could not confirm the booking update. Refresh bookings before trying again.")
+            throw AppException.NoInternet("Could not confirm the booking update. Refresh bookings before trying again.")
         }
         replace(updated.toDomain(principal.id, zone))
         return StatusUpdateResult.UPDATED
