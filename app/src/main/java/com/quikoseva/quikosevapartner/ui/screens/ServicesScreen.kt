@@ -80,7 +80,6 @@ fun ServicesScreen(
     val selected = selectedId?.let { state.category(it) }
     val categoryListState = rememberLazyListState()
     var visibilityTarget by remember { mutableStateOf<ServiceCategory?>(null) }
-    var pauseOnly by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<ServiceCategory?>(null) }
     val snackbar = LocalSnackbar.current
@@ -107,8 +106,7 @@ fun ServicesScreen(
                 busy = busy,
                 onOpenService = onOpenService,
                 onEdit = { onEditCategory(selected.id) },
-                onVisibility = { pauseOnly = false; visibilityTarget = selected },
-                onPause = { pauseOnly = true; visibilityTarget = selected },
+                onVisibility = { visibilityTarget = selected },
                 onDelete = { categoryToDelete = selected },
             )
         } else Column(Modifier.fillMaxSize().padding(padding)) {
@@ -140,17 +138,14 @@ fun ServicesScreen(
     }
 
     visibilityTarget?.let { category ->
-        val personal = pauseOnly
         val enable = category.status != "active"
         val action = when {
-            personal -> "Pause my services"
             enable -> "Enable"
             else -> "Disable"
         }
         AppConfirmationDialog(
             title = "$action?",
             message = when {
-                personal -> "Pause all your active services in ${category.name}? You can enable each service again from Services."
                 enable -> "Enable ${category.name} immediately?"
                 else -> "Hide ${category.name} and all its services from customers? Existing bookings will stay in place."
             },
@@ -161,9 +156,8 @@ fun ServicesScreen(
                     busy = true
                     scope.launch {
                         try {
-                            val success = if (personal) onPauseServices(category.id) else onSetCategoryActive(category.id, enable)
+                            val success = onSetCategoryActive(category.id, enable)
                             if (success) snackbar.show(when {
-                                personal -> "Your services are paused."
                                 enable -> "Category enabled."
                                 else -> "Category disabled."
                             })
@@ -250,7 +244,7 @@ private fun ServiceList(
             item {
                 AppEmptyState(
                     title = "No services yet",
-                    message = "Add your first service so customers can find and book you.",
+                    message = "Add a service to this category.",
                     icon = Icons.Rounded.HomeRepairService,
                 )
             }
@@ -382,10 +376,8 @@ private fun CategoryDetails(
     onOpenService: (String) -> Unit,
     onEdit: () -> Unit,
     onVisibility: () -> Unit,
-    onPause: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val activeCount = services.count { it.active }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = Spacing.screenH, vertical = 16.dp),
@@ -411,14 +403,9 @@ private fun CategoryDetails(
             }
         }
         item {
-            Text("My services (${services.size})", style = MaterialTheme.typography.titleMedium)
+            Text("Services (${services.size})", style = MaterialTheme.typography.titleMedium)
             if (services.isEmpty()) {
-                Text("You have no services in this category.", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                AppTextButton(
-                    if (activeCount == 0) "My services are paused" else "Pause my services ($activeCount)",
-                    onPause, enabled = !busy && activeCount > 0,
-                )
+                Text("No services in this category yet.", style = MaterialTheme.typography.bodyMedium)
             }
         }
         items(services, key = PartnerService::id) { service ->
