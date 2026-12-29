@@ -10,6 +10,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.FirebaseException
@@ -70,7 +71,7 @@ class RemoteGoogleSignInService @Inject constructor(
 
     private fun mapFailure(e: Throwable): Throwable = when (e) {
         is GetCredentialCancellationException -> AppException.Validation("Sign-in was cancelled.")
-        is NoCredentialException -> AppException.Validation("No Google account was found on this device. Add one in Settings and try again.")
+        is NoCredentialException -> AppException.Validation("Google could not offer an account. Check Google Play services and your Google account, then try again.")
         is GetCredentialException -> AppException.Validation("Google sign-in is unavailable right now. Please try again.")
         is GoogleIdTokenParsingException -> AppException.Validation("Google sign-in returned an unexpected response.")
         is FirebaseNetworkException -> AppException.NoInternet()
@@ -95,13 +96,23 @@ class RemoteGoogleSignInService @Inject constructor(
         val activity = currentActivity.activity ?: throw AppException.Validation("Please try again.")
         val webClientId = webClientId()
         if (webClientId.isBlank()) throw AppException.Validation("Google sign-in is not configured for this build yet.")
-        val option = GetGoogleIdOption.Builder()
-            .setServerClientId(webClientId)
-            .setFilterByAuthorizedAccounts(false)
-            .setAutoSelectEnabled(false)
+        // The user tapped the Google button. Offer the full account picker, including Add account.
+        val manager = CredentialManager.create(activity)
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
             .build()
-        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-        val credential = CredentialManager.create(activity).getCredential(activity, request).credential
+        val credential = try {
+            manager.getCredential(activity, request).credential
+        } catch (_: NoCredentialException) {
+            // Try the bottom sheet once only when the provider offered no credential.
+            val option = GetGoogleIdOption.Builder()
+                .setServerClientId(webClientId)
+                .setFilterByAuthorizedAccounts(false)
+                .setAutoSelectEnabled(false)
+                .build()
+            val fallback = GetCredentialRequest.Builder().addCredentialOption(option).build()
+            manager.getCredential(activity, fallback).credential
+        }
         if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             throw AppException.Validation("Google sign-in returned an unexpected response.")
         }
