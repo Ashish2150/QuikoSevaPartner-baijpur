@@ -18,7 +18,8 @@ val ApiJson: Json = Json {
 
 /** Typed application errors. The UI shows [message] directly, so every message is written for the partner. */
 sealed class AppException(message: String) : Exception(message) {
-    class NoInternet : AppException("No internet connection. Please check your network and try again.")
+    // A failed request alone cannot establish whether the device is offline.
+    class NoInternet(message: String = "Could not connect to QuikoSeva. Please try again.") : AppException(message)
     class SessionExpired : AppException("Your session has expired. Please sign in again.")
     class Validation(message: String) : AppException(message)
     class NotFound(message: String = "We could not find what you were looking for.") : AppException(message)
@@ -29,9 +30,15 @@ sealed class AppException(message: String) : Exception(message) {
     class Server(message: String = "Something went wrong. Please try again.") : AppException(message)
 }
 
+fun IOException.connectionFailure(): AppException.NoInternet = when (this) {
+    is java.net.SocketTimeoutException -> AppException.NoInternet("The request timed out. Please try again.")
+    is javax.net.ssl.SSLException -> AppException.NoInternet("Could not establish a secure connection. Please try again later.")
+    else -> AppException.NoInternet()
+}
+
 fun Throwable.userMessage(): String = when (this) {
     is AppException -> message ?: "Something went wrong."
-    is IOException -> AppException.NoInternet().message!!
+    is IOException -> connectionFailure().message!!
     else -> "Something went wrong. Please try again."
 }
 
