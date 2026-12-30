@@ -66,6 +66,9 @@ import kotlinx.serialization.json.JsonElement
     val amount: Double? = null,
     val attachments: List<String> = emptyList(),
     val history: List<StatusEventDto> = emptyList(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val pinCode: String = "",
     val createdAt: String = "",
 )
 
