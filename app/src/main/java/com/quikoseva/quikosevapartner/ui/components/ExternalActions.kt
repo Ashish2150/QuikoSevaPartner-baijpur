@@ -25,6 +25,14 @@ object ExternalActions {
     }
 
 
+    fun directions(context: Context, destination: String): Boolean {
+        if (destination.isBlank()) return false
+        val encoded = Uri.encode(destination.trim())
+        val navigation = Uri.parse("google.navigation:q=$encoded")
+        return start(context, Intent(Intent.ACTION_VIEW, navigation)) ||
+            openUrl(context, "https://www.google.com/maps/dir/?api=1&destination=$encoded")
+    }
+
     fun openMap(context: Context, address: String): Boolean {
         if (address.isBlank()) return false
         return start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")))
