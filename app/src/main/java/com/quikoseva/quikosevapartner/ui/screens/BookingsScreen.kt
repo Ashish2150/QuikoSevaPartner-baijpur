@@ -336,8 +336,15 @@ fun BookingDetailScreen(
                 InfoLine(Icons.Rounded.CalendarMonth, "${DateFormats.full(booking.visitDate)} · ${booking.timeWindow}")
             }
             val fullAddressAvailable = booking.status.isActive || booking.status == BookingStatus.COMPLETED
+            val lat = booking.latitude
+            val lng = booking.longitude
+            val destination = if (fullAddressAvailable && lat != null && lng != null &&
+                lat in -90.0..90.0 && lng in -180.0..180.0 && (lat != 0.0 || lng != 0.0)
+            ) "$lat,$lng" else null
+            val addressText = if (fullAddressAvailable) serviceAddress(booking, destination != null)
+                else booking.address.trim()
             DetailCard(if (fullAddressAvailable) "Service address" else "Service area") {
-                InfoLine(Icons.Rounded.LocationOn, booking.address.trim().ifBlank { "Address unavailable" })
+                InfoLine(Icons.Rounded.LocationOn, addressText.ifBlank { destination ?: "Address unavailable" })
                 if (booking.status.isNew) {
                     Text("Full address shared after you accept this request.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -349,11 +356,11 @@ fun BookingDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (fullAddressAvailable && booking.address.isNotBlank()) {
+                if (fullAddressAvailable && (destination != null || booking.address.isNotBlank())) {
                     AppOutlinedButton(
                         "Get directions",
                         {
-                            if (!ExternalActions.openMap(context, booking.address)) {
+                            if (!ExternalActions.directions(context, destination ?: addressText)) {
                                 snackbar.show("No maps app is available on this device.")
                             }
                         },
@@ -448,5 +455,52 @@ internal fun DetailCard(title: String, content: @Composable () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
+    }
+}
+
+private val indiaPin = Regex("""(?<![0-9])[1-9][0-9]{5}(?![0-9])""")
+
+/** Keep house numbers and landmarks entered by the customer. Look up only missing details. */
+@Composable
+private fun serviceAddress(booking: PartnerBooking, hasCoordinates: Boolean): String {
+    val context = LocalContext.current.applicationContext
+    val entered = booking.address.trim().trim(',', ' ')
+    val savedPin = booking.pinCode.trim().takeIf { indiaPin.matches(it) }
+    val embeddedPin = indiaPin.find(entered)?.value
+    val lat = booking.latitude
+    val lng = booking.longitude
+    val needsLookup = entered.isBlank() || (savedPin == null && embeddedPin == null)
+    val resolved = androidx.compose.runtime.key(booking.id, lat, lng, needsLookup) {
+        androidx.compose.runtime.produceState<android.location.Address?>(initialValue = null) {
+            if (needsLookup && hasCoordinates && lat != null && lng != null) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    lookupAddress(context, lat, lng)
+                }
+            }
+        }.value
+    }
+    val base = entered.ifBlank { resolved?.getAddressLine(0).orEmpty() }
+    val pin = embeddedPin ?: savedPin ?: resolved?.postalCode?.takeIf { indiaPin.matches(it) }
+    val details = mutableListOf<String>()
+    if (base.isNotBlank()) details.add(base)
+    if (entered.isNotBlank() && resolved != null) {
+        for (part in listOfNotNull(resolved.locality, resolved.subAdminArea, resolved.adminArea)) {
+            if (part.isNotBlank() && details.none { it.contains(part, ignoreCase = true) }) details.add(part)
+        }
+    }
+    if (pin != null && !indiaPin.containsMatchIn(base)) details.add("PIN $pin")
+    return details.joinToString(", ")
+}
+
+@Suppress("DEPRECATION")
+private fun lookupAddress(context: android.content.Context, lat: Double, lng: Double): android.location.Address? {
+    return try {
+        if (!android.location.Geocoder.isPresent()) return null
+        android.location.Geocoder(context, java.util.Locale("en", "IN"))
+            .getFromLocation(lat, lng, 1)?.firstOrNull()
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: RuntimeException) {
+        null
     }
 }
