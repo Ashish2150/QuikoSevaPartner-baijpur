@@ -55,6 +55,9 @@ data class PartnerBooking(
     val attachments: List<String> = emptyList(),
     val history: List<StatusEvent> = emptyList(),
     val createdAt: LocalDateTime = LocalDateTime.now(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val pinCode: String = "",
 ) {
     /** Start time of the booked slot (for example "10:00 AM"), or blank for day- or agreement-based bookings. */
     val slot: String
