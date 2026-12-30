@@ -17,6 +17,14 @@ object ExternalActions {
         return start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
     }
 
+    /** Opens [url] (the store listing set in the admin panel) in the store app or browser. */
+    fun openUrl(context: Context, url: String): Boolean {
+        val uri = Uri.parse(url.trim())
+        if (uri.scheme != "https" && uri.scheme != "http" && uri.scheme != "market") return false
+        return start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
+
+
     fun openMap(context: Context, address: String): Boolean {
         if (address.isBlank()) return false
         return start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")))

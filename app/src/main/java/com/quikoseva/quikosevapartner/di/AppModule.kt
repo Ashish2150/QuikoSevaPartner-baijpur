@@ -3,6 +3,7 @@ package com.quikoseva.quikosevapartner.di
 import com.quikoseva.quikosevapartner.BuildConfig
 import com.quikoseva.quikosevapartner.core.common.ApiJson
 import com.quikoseva.quikosevapartner.core.common.ApplicationScope
+import com.quikoseva.quikosevapartner.core.appcontrol.AppControl
 import com.quikoseva.quikosevapartner.core.network.AuthInterceptor
 import com.quikoseva.quikosevapartner.core.network.HttpClientFactory
 import com.quikoseva.quikosevapartner.core.network.PartnerApi
@@ -39,7 +40,8 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
     @Provides @Singleton
-    fun okHttp(auth: AuthInterceptor, authenticator: TokenAuthenticator): OkHttpClient = HttpClientFactory.create(auth, authenticator)
+    fun okHttp(auth: AuthInterceptor, authenticator: TokenAuthenticator, appControl: AppControl): OkHttpClient =
+        HttpClientFactory.create(auth, authenticator, appControl)
 
     @Provides @Singleton
     fun retrofit(client: OkHttpClient): Retrofit = Retrofit.Builder()

@@ -2,8 +2,8 @@ package com.quikoseva.quikosevapartner.core.notifications
 
 import android.app.Notification
 import android.media.AudioAttributes
+import android.content.ContentResolver
 import android.net.Uri
-import android.media.RingtoneManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -12,12 +12,16 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.quikoseva.quikosevapartner.MainActivity
+import com.quikoseva.quikosevapartner.R
 
 /** Notification channel and builder. Push messages arrive through [PartnerMessagingService]. */
 object NotificationHelper {
     /** Keep these IDs in sync with the backend Android FCM channel selection. */
     const val CHANNEL_PUSH = "booking_updates"
-    const val CHANNEL_REQUEST = "booking_requests_v1"
+    const val CHANNEL_REQUEST = "booking_requests_v2"
+
+    /** Earlier request channels. Their sound could never be changed after creation, so they are removed. */
+    private const val LEGACY_CHANNEL_REQUEST = "booking_requests_v1"
 
     /** Intent extra carrying the notification target (e.g. `booking:<id>`), set by FCM and by [showPush]. */
     const val EXTRA_TARGET = "target"
@@ -29,6 +33,7 @@ object NotificationHelper {
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
+        nm.deleteNotificationChannel(LEGACY_CHANNEL_REQUEST)
         val sound = requestSound(context)
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -40,18 +45,9 @@ object NotificationHelper {
         )
     }
 
-    // Use a short installed notification tone different from the user's usual alert.
-    private fun requestSound(context: Context): Uri {
-        val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        return runCatching {
-            val normal = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION)
-            val tones = RingtoneManager(context).apply { setType(RingtoneManager.TYPE_NOTIFICATION) }
-            tones.cursor.use { cursor ->
-                (0 until cursor.count).asSequence().mapNotNull { tones.getRingtoneUri(it) }
-                    .firstOrNull { it != normal && it.authority == "media" && it.path?.startsWith("/internal/") == true }
-            }
-        }.getOrNull() ?: fallback
-    }
+    /** The tone is bundled in the app (res/raw), so it is identical on every device and never depends on installed ringtones. */
+    private fun requestSound(context: Context): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.request_chime}")
 
     /** Shows a push received while the app is in the foreground (the system shows background ones itself). */
     fun showPush(context: Context, id: Int, title: String, text: String, target: String, request: Boolean = false) {

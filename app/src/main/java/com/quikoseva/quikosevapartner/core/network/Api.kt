@@ -1,6 +1,7 @@
 package com.quikoseva.quikosevapartner.core.network
 
 import com.quikoseva.quikosevapartner.BuildConfig
+import com.quikoseva.quikosevapartner.core.appcontrol.AppControl
 import com.quikoseva.quikosevapartner.core.security.SessionTokens
 import com.quikoseva.quikosevapartner.core.security.Tokens
 import com.quikoseva.quikosevapartner.data.remote.dto.*
@@ -37,6 +38,9 @@ import javax.inject.Singleton
  * except sign-in and refresh carries the partner's bearer token; the server decides what the partner may see.
  */
 interface PartnerApi {
+    // ---- app control (public) ----
+    @GET("app-config") suspend fun appConfig(@Query("app") app: String = "partner", @Query("versionCode") versionCode: Int = BuildConfig.VERSION_CODE): AppConfigDto
+
     // ---- auth ----
     @POST("auth/partner/google") suspend fun googleLogin(@Body body: GoogleLoginRequest): AuthResponse
     @POST("auth/refresh") suspend fun refresh(@Body body: RefreshRequest): TokenResponse
@@ -149,18 +153,36 @@ class TokenAuthenticator @Inject constructor(
     }
 }
 
+/**
+ * Identifies this app and build on every request (`X-App`, `X-App-Version`) so the backend can apply the maintenance
+ * and forced-update settings for the partner app only, and reports a blocking 503/426 answer to [AppControl].
+ */
+class AppControlInterceptor(private val appControl: AppControl, private val versionCode: Int) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request().newBuilder()
+            .header("X-App", "partner").header("X-App-Version", versionCode.toString()).build()
+        val response = chain.proceed(request)
+        if (response.code == 503 || response.code == 426) {
+            val body = runCatching { response.peekBody(64 * 1024).string() }.getOrNull()
+            appControl.reportBlocked(body)
+        }
+        return response
+    }
+}
+
 object HttpClientFactory {
     /**
      * HTTPS only in release (see network_security_config), default system trust manager and hostname verification
      * (never overridden). Certificate pinning should be added with the real backend pins via CertificatePinner.
      */
-    fun create(auth: AuthInterceptor, authenticator: TokenAuthenticator): OkHttpClient {
+    fun create(auth: AuthInterceptor, authenticator: TokenAuthenticator, appControl: AppControl): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .callTimeout(40, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false) // retries are explicit and idempotent only
+            .addInterceptor(AppControlInterceptor(appControl, BuildConfig.VERSION_CODE))
             .addInterceptor(auth)
             .authenticator(authenticator)
         if (BuildConfig.DEBUG) {

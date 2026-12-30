@@ -12,6 +12,12 @@ import kotlinx.serialization.json.JsonElement
     val details: JsonElement? = null,
     val requestId: String = "",
 )
+// ---- app control (maintenance mode / forced update) -------------------------------------------
+@Serializable data class AppConfigDto(val maintenance: MaintenanceDto = MaintenanceDto(), val update: UpdateDto = UpdateDto())
+@Serializable data class MaintenanceDto(val active: Boolean = false, val message: String = "")
+@Serializable data class UpdateDto(val required: Boolean = false, val message: String = "", val storeUrl: String = "")
+
+
 
 // ---- auth -------------------------------------------------------------------------------------
 @Serializable data class GoogleLoginRequest(val idToken: String, val deviceName: String? = null, val platform: String? = null)

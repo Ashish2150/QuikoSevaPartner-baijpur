@@ -119,7 +119,9 @@ private fun NavController.back(entry: NavBackStackEntry) {
 }
 
 @Composable
-fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
+fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel(), gateViewModel: AppGateViewModel = hiltViewModel()) {
+    val gate by gateViewModel.gate.collectAsStateWithLifecycle()
+    val gateChecking by gateViewModel.checking.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -132,7 +134,10 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.show(it) } }
 
     // Pick up changes made elsewhere (a customer's cancellation, the admin) whenever the app comes back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        gateViewModel.refresh()
+        viewModel.refresh()
+    }
 
     // Keep the destination in step with the session, without resetting the stack on recreation.
     val sessionKey = when (state.session) {
@@ -168,6 +173,7 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
 
     QuikoSevaPartnerTheme(themeMode = state.themeMode) {
         ProvideSnackbar(snackbar) {
+          Box(Modifier.fillMaxSize()) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = MaterialTheme.colorScheme.background,
@@ -343,6 +349,8 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel()) {
                     }
                 }
             }
+            AppGateScreen(gate, gateChecking, onRetry = gateViewModel::refresh)
+          }
         }
     }
 }
