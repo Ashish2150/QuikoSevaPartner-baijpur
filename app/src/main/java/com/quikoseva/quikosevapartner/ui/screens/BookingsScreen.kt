@@ -1,5 +1,9 @@
 package com.quikoseva.quikosevapartner.ui.screens
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +94,7 @@ private fun BookingKind.tone(): BadgeTone = when (this) {
 fun BookingsScreen(
     bookings: List<PartnerBooking>,
     loading: Boolean,
+    onRefresh: () -> Unit = {},
     onOpenBooking: (String) -> Unit,
     onStatusChange: suspend (bookingId: String, status: BookingStatus, note: String, otp: String?) -> StatusUpdateResult,
 ) {
@@ -111,7 +116,25 @@ fun BookingsScreen(
             AppLoading(Modifier.padding(padding), "Loading bookings")
             return@AppScreen
         }
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).pointerInput(tab, onRefresh) {
+            if (tab != BookingTab.REQUESTS) return@pointerInput
+            // Observe without consuming so cards and list scrolling still work.
+            val threshold = 64.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(false, PointerEventPass.Initial)
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.singleOrNull() ?: break
+                    if (change.id != down.id) break
+                    val delta = change.position - down.position
+                    if (-delta.y >= threshold && -delta.y > kotlin.math.abs(delta.x)) {
+                        onRefresh()
+                        break
+                    }
+                    if (!change.pressed) break
+                }
+            }
+        }) {
             PrimaryScrollableTabRow(
                 selectedTabIndex = tab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
@@ -211,7 +234,11 @@ private fun BookingCard(booking: PartnerBooking, onClick: () -> Unit, onAction: 
             }
             InfoLine(Icons.Rounded.Person, booking.customerName)
             InfoLine(Icons.Rounded.CalendarMonth, "${DateFormats.short(booking.visitDate)} · ${booking.timeWindow}")
-            InfoLine(Icons.Rounded.LocationOn, booking.address, muted = true, maxLines = 2)
+            if (booking.status.isNew && booking.customerEmail.isNotBlank()) {
+                InfoLine(Icons.Rounded.Mail, booking.customerEmail)
+            }
+            InfoLine(Icons.Rounded.LocationOn, booking.address, muted = true,
+                maxLines = if (booking.status.isNew) Int.MAX_VALUE else 2)
             if (primary != null) {
                 AppButton(primary.label, { onAction(primary.target) }, Modifier.fillMaxWidth(), small = true)
             }
@@ -343,12 +370,8 @@ fun BookingDetailScreen(
             ) "$lat,$lng" else null
             val addressText = if (fullAddressAvailable) serviceAddress(booking, destination != null)
                 else booking.address.trim()
-            DetailCard(if (fullAddressAvailable) "Service address" else "Service area") {
+            DetailCard(if (fullAddressAvailable || booking.status.isNew) "Service address" else "Service area") {
                 InfoLine(Icons.Rounded.LocationOn, addressText.ifBlank { destination ?: "Address unavailable" })
-                if (booking.status.isNew) {
-                    Text("Full address shared after you accept this request.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 if (booking.categoryName.isNotBlank()) {
                     Text(
                         "Category: ${booking.categoryName}",
@@ -504,3 +527,4 @@ private fun lookupAddress(context: android.content.Context, lat: Double, lng: Do
         null
     }
 }
+
