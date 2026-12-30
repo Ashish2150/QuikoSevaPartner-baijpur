@@ -202,6 +202,7 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel(), gateViewModel: App
                     composable(Routes.BOOKINGS) { entry ->
                         BookingsScreen(
                             bookings = state.bookings,
+                            onRefresh = viewModel::refresh,
                             loading = state.loading,
                             onOpenBooking = { navController.go(entry, Routes.booking(it)) },
                             onStatusChange = viewModel::changeBookingStatus,
