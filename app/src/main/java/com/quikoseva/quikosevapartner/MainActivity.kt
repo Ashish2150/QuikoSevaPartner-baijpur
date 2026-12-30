@@ -39,7 +39,10 @@ class MainActivity : ComponentActivity() {
         // Ask for notification permission (Android 13+) once the partner is signed in, so the request has context.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.map { it.session is SessionState.SignedIn }.distinctUntilChanged().collect { signedIn ->
+                // Wait for the location flow to finish so Android sees one permission request at a time.
+                viewModel.uiState.map {
+                    it.session is SessionState.SignedIn && !it.signingIn && it.locationLoginId == null
+                }.distinctUntilChanged().collect { signedIn ->
                     if (signedIn) requestNotificationPermissionIfNeeded()
                 }
             }

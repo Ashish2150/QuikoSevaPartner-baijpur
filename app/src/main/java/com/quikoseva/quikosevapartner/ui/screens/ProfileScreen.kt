@@ -306,48 +306,18 @@ private fun BlockedEmailsSection(
 
 @androidx.compose.runtime.Composable
 private fun CurrentLocationButton(onFix: (Double, Double) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val message = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-    val pending = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val cancellation = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.core.os.CancellationSignal?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { cancellation.value?.cancel() } }
-    val permissions = arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)
-    @android.annotation.SuppressLint("MissingPermission")
-    fun locate() {
-        val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, permissions[1]) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val provider = listOf("fused", "network", "gps").firstOrNull {
-            (fine || it != "gps") && manager.isProviderEnabled(it)
-        }
-        if (provider == null) {
-            message.value = "Turn on location and allow precise access, then try again."
-            return
-        }
-        val signal = androidx.core.os.CancellationSignal()
-        cancellation.value = signal
-        pending.value = true
-        message.value = "Finding your location…"
-        try {
-            androidx.core.location.LocationManagerCompat.getCurrentLocation(manager, provider, signal,
-                androidx.core.content.ContextCompat.getMainExecutor(context)) { fix ->
-                if (!signal.isCanceled) {
-                    pending.value = false
-                    message.value = if (fix == null) "Location unavailable. Try again." else "Location captured"
-                    if (fix != null) onFix(fix.latitude, fix.longitude)
-                }
-            }
-        } catch (_: RuntimeException) {
-            pending.value = false
-            message.value = "Check location permissions and try again."
-        }
+    var locating by remember { mutableStateOf(false) }
+    androidx.compose.material3.OutlinedButton(onClick = { locating = true }, enabled = !locating) {
+        Text("Use current location")
     }
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        if (result.values.any { it }) locate() else message.value = "Allow location in Settings to use this feature."
+    if (locating) {
+        com.quikoseva.quikosevapartner.ui.LocationCapture(
+            onDismiss = { locating = false },
+            onFix = { lat, lng ->
+                onFix(lat, lng)
+                locating = false
+                true
+            },
+        )
     }
-    androidx.compose.material3.OutlinedButton(onClick = { launcher.launch(permissions) }, enabled = !pending.value) {
-        androidx.compose.material3.Text("Use current location")
-    }
-    if (message.value.isNotBlank()) androidx.compose.material3.Text(message.value)
 }

@@ -62,6 +62,7 @@ data class PartnerUiState(
     val session: SessionState = SessionState.Loading,
     val signingIn: Boolean = false,
     val signInError: String? = null,
+    val locationLoginId: String? = null,
     val themeMode: PartnerThemeMode = PartnerThemeMode.SYSTEM,
     /** True until the first data snapshot has been delivered. */
     val loading: Boolean = true,
@@ -80,7 +81,7 @@ data class PartnerUiState(
 
 }
 
-private data class SignInProgress(val inProgress: Boolean = false, val error: String? = null)
+private data class SignInProgress(val inProgress: Boolean = false, val error: String? = null, val locationLoginId: String? = null)
 
 private data class CatalogAndAvailability(
     val categories: List<ServiceCategory>,
@@ -157,6 +158,7 @@ class PartnerViewModel @Inject constructor(
             session = session,
             signingIn = progress.inProgress,
             signInError = progress.error,
+            locationLoginId = progress.locationLoginId,
             themeMode = themeMode,
             loading = loading,
             bookings = PartnerBookingAccessPolicy.visibleBookings(principal, allBookings),
@@ -214,7 +216,7 @@ class PartnerViewModel @Inject constructor(
                 Result.failure(e)
             }
             outcome
-                .onSuccess { signInProgress.value = SignInProgress() }
+                .onSuccess { account -> signInProgress.value = SignInProgress(locationLoginId = account.id) }
                 .onFailure { error ->
                     Log.w(TAG, "Google sign-in failed: ${error.javaClass.simpleName}")
                     signInProgress.value = SignInProgress(error = error.userMessage())
@@ -226,7 +228,24 @@ class PartnerViewModel @Inject constructor(
         if (signInProgress.value.error != null) signInProgress.value = SignInProgress()
     }
 
+    fun finishLoginLocation(accountId: String) {
+        if (signInProgress.value.locationLoginId == accountId) signInProgress.value = SignInProgress()
+    }
+
+    suspend fun saveLoginLocation(accountId: String, lat: Double, lng: Double): Boolean {
+        if (principal?.id != accountId || signInProgress.value.locationLoginId != accountId) return false
+        return guarded(false) {
+            availability.updateLoginLocation(lat, lng)
+            if (principal?.id == accountId && signInProgress.value.locationLoginId == accountId) {
+                finishLoginLocation(accountId)
+                mutableMessages.tryEmit("Base location updated for visit requests.")
+            }
+            true
+        }
+    }
+
     fun signOut() {
+        signInProgress.value = SignInProgress()
         viewModelScope.launch {
             try {
                 googleSignIn.signOut()

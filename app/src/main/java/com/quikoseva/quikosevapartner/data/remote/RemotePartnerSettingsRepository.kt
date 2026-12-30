@@ -59,8 +59,28 @@ class RemotePartnerSettingsRepository @Inject constructor(
         mutableUnavailable.value = emptyList()
     }
 
+    override suspend fun updateLoginLocation(lat: Double, lng: Double) {
+        updateArea(lat, lng, null)
+    }
+
     override suspend fun setServiceArea(label: String, radiusKm: Int) {
-        mutableSettings.value = request { api.setServiceArea(AreaRequest(label.trim(), ServiceRadius.coerce(radiusKm), label.substringBefore(",").toDouble(), label.substringAfter(",").toDouble())) }.toDomain()
+        val parts = label.split(',')
+        require(parts.size == 2)
+        updateArea(parts[0].trim().toDouble(), parts[1].trim().toDouble(), ServiceRadius.coerce(radiusKm))
+    }
+
+    private suspend fun updateArea(lat: Double, lng: Double, radiusKm: Int?) {
+        require(lat in -90.0..90.0 && lng in -180.0..180.0)
+        val gen = generation
+        refreshLock.withLock {
+            if (generation != gen) throw kotlinx.coroutines.CancellationException("Account changed")
+            // Login can precede the initial settings refresh. Never submit the UI default radius.
+            val radius = radiusKm ?: request(retries = 1) { api.settings() }.serviceRadiusKm
+            if (generation != gen) throw kotlinx.coroutines.CancellationException("Account changed")
+            val body = AreaRequest("$lat,$lng", radius, lat, lng)
+            val saved = request { api.setServiceArea(body) }.toDomain()
+            if (generation == gen) mutableSettings.value = saved
+        }
     }
 
     override suspend fun blockEmail(email: String): BlockResult {

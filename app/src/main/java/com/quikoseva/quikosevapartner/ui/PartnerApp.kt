@@ -130,6 +130,16 @@ fun PartnerApp(viewModel: PartnerViewModel = hiltViewModel(), gateViewModel: App
     val scope = rememberCoroutineScope()
     val pendingTarget by viewModel.pendingTarget.collectAsStateWithLifecycle()
 
+    val loginId = state.locationLoginId
+    if (loginId != null && (state.session as? SessionState.SignedIn)?.account?.id == loginId) {
+        androidx.compose.runtime.key(loginId) {
+            LocationCapture(
+                onDismiss = { viewModel.finishLoginLocation(loginId) },
+                onFix = { lat, lng -> viewModel.saveLoginLocation(loginId, lat, lng) },
+            )
+        }
+    }
+
     // Server refusals and connection problems reported by the view model.
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.show(it) } }
 

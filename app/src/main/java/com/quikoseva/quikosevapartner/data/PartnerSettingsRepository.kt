@@ -14,6 +14,10 @@ interface PartnerSettingsRepository {
     val unavailable: StateFlow<List<UnavailableEntry>>
 
     suspend fun setServiceArea(label: String, radiusKm: Int)
+    suspend fun updateLoginLocation(lat: Double, lng: Double) {
+        setServiceArea("$lat,$lng", settings.value.serviceRadiusKm)
+    }
+
     suspend fun blockEmail(email: String): BlockResult
     suspend fun unblockEmail(email: String)
 
